@@ -342,221 +342,464 @@ References:
 ## Slide: Practice Overview
 - type: cards
 - title: What We'll **Build** Today
-- subtitle: The same literature-triage flow twice — once in plain Python, once in LangGraph
+- subtitle: One literature-triage flow, implemented twice — the complete code is in `practices/week9/` (`week9.zip`)
 
 - card(blue, 🎯): The Flow
-  - **plan** → propose 3–5 search queries from the research question
-  - **search** → run one query at a time against a paper source (Week 6's tools)
-  - **screen** → keep recent, relevant hits; stop if nothing survives
-  - **synthesize** → write a grounded summary of what was kept
-  - **give_up** → an explicit, honest failure path
+  - **plan** → the LLM proposes 3–5 search queries for your research question
+  - **search** → one query at a time against **your Week 6 paper catalog** (`papers.db`)
+  - **screen** → keep recent, relevant, de-duplicated hits — stop if nothing survives
+  - **synthesize** → the LLM writes a cited summary from the kept records only
+  - **give_up** → an explicit, honest failure report
 
-- card(green, 🛠️): Two Implementations
-  - `flow_plain.py` — nodes, a router, a state dict, a step budget. **No framework**
-  - `flow_graph.py` — the identical logic as a `StateGraph`, with checkpointing for free
-  - Building both is the point: you will see exactly what the framework buys you
+- card(green, 🛠️): Two Implementations, One `nodes.py`
+  - `flow_plain.py` — a `while` loop, a router, a state dict, budgets. **No framework**
+  - `flow_graph.py` — the identical logic as a LangGraph `StateGraph` with a checkpointer
+  - Both import the **same** state, nodes and router from `nodes.py` — so any difference you see comes from the runner, not the logic
 
-- card(orange, 📁): Files
-  - `nodes.py` — the four node functions (LLM calls + tools from Week 4/6)
-  - `flow_plain.py` · `flow_graph.py` · `run.py`
-  - `trace.jsonl` — every transition, appended as it happens
+- card(orange, 🗄️): Where the Papers Come From
+  - No web search: `search_papers()` reads the SQLite catalog the **Week 6 app** built from your PDFs
+  - Relevance = the share of query words found in a paper's fields (deterministic, no LLM)
+  - So the flow can only find what your Week 6 catalog contains — ask about your own papers
 
-- flow: plan → search ↺ → screen → synthesize → verify → report
+- flow: plan → search ↺ → screen → synthesize | give_up → trace.jsonl
 
 =====
 
 ## Slide: Setup
 - type: practice
-- title: Step 0 — **Setup**
-- subtitle: One new dependency
+- title: Step 0 — **Setup** (Week 6 First, Then Week 9)
+- subtitle: Week 9 reuses Week 6's database and LLM client — both must be in place
 
 ```bash
-cd practices/week9
-pip install langgraph openai python-dotenv        # plus pandas if you reuse Week 6/7 code
-python run.py --engine plain    # start here
-python run.py --engine graph    # then compare
+# 0) The Week 6 catalog must exist: practices/week6/papers.db
+cd practices/week6
+streamlit run app.py        # on start it syncs mds/*.md into papers.db — then close it
+
+# 1) Week 9 dependencies (Python 3.10 or newer)
+cd ../week9
+pip install -r requirements.txt     # openai, python-dotenv, pandas, langgraph
+
+# 2) Run from practices/ — week9 is a Python package
+cd ..
+python -m week9.run --mode plain --question "deep learning for automatic sleep stage scoring"
+python -m week9.run --mode graph --question "deep learning for automatic sleep stage scoring"
 ```
 
-- card(yellow, 💡): Why Plain Python First
-  - LangGraph is small, but it is still a framework, and frameworks hide the thing you are trying to learn
-  - After you have written the router yourself, `add_conditional_edges` reads like a label rather than magic
-  - If your midterm project has a simple flow, plain Python may remain the right answer
+```text
+practices/
+├── .env                  # GOOGLE_API_KEY / GEMINI_MODEL / OLLAMA_MODEL — shared by every week
+├── week6/
+│   ├── papers.db         # ← the catalog Week 9 searches
+│   ├── db_manager.py     # get_connection()
+│   └── llm_client.py     # get_client(provider, model_name)
+└── week9/
+    ├── __init__.py       # makes week9 a package
+    ├── nodes.py          # state, helpers, nodes, router, trace
+    ├── flow_plain.py     # the loop, written by hand
+    ├── flow_graph.py     # the same flow as a StateGraph
+    ├── run.py            # command-line entry point
+    └── requirements.txt
+```
+
+- card(yellow, 💡): Three Things That Stop It Running
+  - **No `papers.db`** → `search` fails with "Week 6 paper database not found". Run the Week 6 app once
+  - **Running `flow_plain.py` directly** → it uses relative imports (`from .nodes import …`). Always go through `run.py`: `python -m week9.run` from `practices/`, or `python week9/run.py`
+  - **Ollama not running / model not pulled** → `plan` fails with a connection or 404 error, and the flow gives up cleanly. Default is Ollama `qwen3.5:0.8b`; pass `--provider Gemini` to use the cloud
+
+=====
+
+## Slide: Run Options
+- type: compare-table
+- title: `run.py` — **Options and Exit Codes**
+- subtitle: Everything the experiments in Step 8 need is a flag
+
+| Option | Default | What it does |
+|---|---|---|
+| `--mode` | `plain` | `plain` (hand-written loop) or `graph` (LangGraph) |
+| `--question` | prompts you | The research question |
+| `--provider` | `Ollama` | `Ollama`, `Gemini` or `OpenAI` — via Week 6 `get_client()` |
+| `--model` | provider default | Overrides `OLLAMA_MODEL` / `GEMINI_MODEL` / `OPENAI_MODEL` |
+| `--max-steps` | `12` | Step budget — the router gives up when it is spent |
+| `--deadline` | `120` | Wall-clock budget in seconds, checked between nodes |
+| `--trace-path` | `week9/trace.jsonl` | Every transition is **appended** here |
+
+- card(blue, 🚦): Exit Codes Are Part of the Interface
+  - `0` — finished: a cited summary, **or** an honest "no recent, relevant evidence" report
+  - `1` — finished with errors (budget, deadline, API or file failure) — the draft says why
+  - `2` — bad input (empty question, non-positive budget)
+  - A script that wraps this flow can now tell "no evidence" from "broken" without reading the text
 
 =====
 
 ## Slide: State and Nodes
 - type: practice
-- title: Step 1 — **State and Nodes** (`nodes.py`)
-- subtitle: Each node does one thing and declares what it changed
+- title: Step 1 — **The State** (`nodes.py`)
+- subtitle: The contract every node reads from and writes to — budgets included
 
 ```python
 from typing import Annotated, TypedDict
 from operator import add
 
+class Paper(TypedDict, total=False):      # one row of the Week 6 catalog
+    title: str
+    year: int | None
+    journal: str
+    doi: str | None
+    methodology: str
+    key_findings: str
+    limitations: str
+    abstract: str
+    authors: str
+    keywords: str
+    datasets: str
+    relevance: float                      # added by search_papers()
+
 class Flow(TypedDict):
     question: str
-    queries: list[str]
-    cursor: int
-    hits: Annotated[list, add]      # append-only
-    kept: list | None               # None = not screened yet
-    draft: str
-    errors: Annotated[list, add]
+    queries: list[str]                    # written by plan
+    cursor: int                           # which query search runs next
+    hits: Annotated[list[Paper], add]     # reducer: nodes APPEND, never overwrite
+    kept: list[Paper] | None              # None = not screened yet; [] = screened, nothing left
+    draft: str                            # the final artefact (summary or give-up report)
+    errors: Annotated[list[str], add]     # every failure, kept for the trace
+    steps: int                            # step budget used so far
+    max_steps: int                        # step budget
+    deadline_at: float                    # time.monotonic() value when we must stop
+```
 
-def node_plan(s: Flow) -> dict:                     # returns ONLY what changed
-    queries = propose_queries(s["question"])        # LLM + JSON schema (Week 3)
-    return {"queries": queries[:5], "cursor": 0}
+- card(blue, 📐): Why the Budgets Live in the State
+  - The router is a **pure function of the state**. Put `steps`, `max_steps` and `deadline_at` in the state and the router can enforce them — and you can unit-test that without an API key
+  - `deadline_at` uses `time.monotonic()`, which never jumps when the system clock changes
+  - `kept: None` vs `kept: []` is the distinction the router needs to tell "screen hasn't run" from "screen found nothing"
 
-def node_search(s: Flow) -> dict:
-    q = s["queries"][s["cursor"]]
-    return {"hits": search_papers(q), "cursor": s["cursor"] + 1}   # tool, deterministic
+=====
 
-def node_screen(s: Flow) -> dict:
-    kept = [h for h in s["hits"] if h["year"] >= 2023][:20]
+## Slide: The Helpers
+- type: practice
+- title: Step 2 — **The Three Helpers** That Touch the World (`nodes.py`)
+- subtitle: Two LLM calls and one database query — this is where the flow touches the world
+
+```python
+def propose_queries(question: str) -> list[str]:
+    content = _chat([
+        {"role": "system", "content": "Create 3 to 5 concise literature-search queries for the "
+                                      "research question. Return only a JSON array of strings."},
+        {"role": "user", "content": question},
+    ], temperature=0.2)
+    return _parse_queries(content)    # finds the JSON list; rejects < 3 queries; keeps ≤ 5
+
+def search_papers(query: str) -> list[Paper]:
+    """Search the Week 6 SQLite paper catalog using one query."""
+    terms = _tokens(query)            # lower-cased words, stop words removed
+    with get_connection(WEEK6_DIR) as connection:
+        rows = connection.execute("SELECT title, year, journal, doi, methodology, "
+                                  "key_findings, limitations, abstract, authors_str, "
+                                  "keywords_str, datasets_str FROM papers").fetchall()
+    hits = []
+    for row in rows:
+        paper = ...                   # one Paper dict per row (see nodes.py)
+        paper_terms = set(_tokens(" ".join(str(v or "") for v in paper.values())))
+        matched = sum(term in paper_terms for term in terms)
+        if matched:
+            paper["relevance"] = matched / len(terms)     # share of query words found
+            hits.append(paper)
+    return sorted(hits, key=lambda p: p.get("relevance", 0), reverse=True)
+
+def write_summary(papers: list[Paper], question: str) -> str:
+    # System prompt: "Use only facts in the records, cite each claim with the paper title
+    # and year, and state when the records do not establish an answer."
+    return _chat([...], temperature=0.2)
+```
+
+- card(green, 🚧): `_parse_queries` Is a Validation Gate
+  - The lecture's "gate after every LLM node", in five lines: no JSON list → error; fewer than 3 usable queries → error
+  - A raised error never crashes the run — it lands in `state["errors"]` and the router sends the flow to `give_up`
+  - `_chat()` also raises on an empty reply, so "the model said nothing" is a recorded failure, not a blank summary
+
+- card(orange, 🔍): Keyword Relevance Is Crude — On Purpose
+  - In our test, an anomaly-detection paper passed screening for a **sleep-scoring** question: "deep learning" matched
+  - The screen's thresholds are the acceptance criteria — and you can watch them be too loose
+  - The synthesis step then said so: "this paper … does not provide information relevant to sleep stage classification"
+
+=====
+
+## Slide: The Nodes
+- type: practice
+- title: Step 3 — **The Nodes** Return Only What Changed (`nodes.py`)
+- subtitle: Five small functions — each one a step you can test, retry, or replace
+
+```python
+def node_plan(state: Flow) -> dict:
+    return {"queries": propose_queries(state["question"])[:5], "cursor": 0}
+
+def node_search(state: Flow) -> dict:
+    query = state["queries"][state["cursor"]]
+    return {"hits": search_papers(query), "cursor": state["cursor"] + 1}
+
+def node_screen(state: Flow) -> dict:
+    kept, seen = [], set()
+    for paper in state["hits"]:
+        if (not isinstance(paper.get("year"), int) or paper["year"] < 2023
+                or paper.get("relevance", 0) < 0.5):
+            continue                                  # acceptance criteria, in code
+        identity = str(paper.get("doi") or paper.get("title", "")).casefold()
+        if identity and identity not in seen:         # the same paper is hit by several queries
+            kept.append(paper)
+            seen.add(identity)
+        if len(kept) == 20:
+            break
     return {"kept": kept}
 
-def node_synthesize(s: Flow) -> dict:
-    return {"draft": write_summary(s["kept"])}      # facts-only prompt (Week 7)
+def node_synthesize(state: Flow) -> dict:
+    return {"draft": write_summary(state["kept"] or [], state["question"])}
 
-def node_give_up(s: Flow) -> dict:
-    return {"draft": f"No usable evidence for {s['question']!r}. "
-                     f"Tried {len(s['queries'])} queries, {len(s['hits'])} hits, 0 kept."}
+def node_give_up(state: Flow) -> dict:
+    if state["errors"]:                               # broken: say what broke
+        draft = (f"Literature triage could not be completed for {state['question']!r}. "
+                 f"Tried {len(state['queries'])} queries and found {len(state['hits'])} hits. "
+                 f"Reason: {'; '.join(state['errors'])}")
+    else:                                             # honest: nothing qualified
+        draft = (f"No recent, relevant evidence was found for {state['question']!r}. "
+                 f"Tried {len(state['queries'])} queries and screened {len(state['hits'])} hits.")
+    return {"draft": draft}
 ```
+
+- card(blue, 🧾): Two Kinds of Giving Up
+  - **Errors** (budget, deadline, API, missing database) → "could not be completed … Reason: …"
+  - **No evidence** → "No recent, relevant evidence was found" — a correct answer, not a failure
+  - The de-duplication matters: five queries over the same catalog return the same paper five times
 
 =====
 
 ## Slide: The Router
 - type: practice
-- title: Step 2 — **The Router** — Where the Design Lives
-- subtitle: Every branch is a criterion you wrote down
+- title: Step 4 — **The Router** — Where the Design Lives (`nodes.py`)
+- subtitle: Read it top to bottom: every line is a decision you wrote down
 
 ```python
-def route(s: Flow) -> str:
-    if not s["queries"]:                     return "plan"
-    if s["cursor"] < len(s["queries"]):      return "search"
-    if s["kept"] is None:                    return "screen"
-    if not s["kept"]:                        return "give_up"      # explicit failure
-    if not s["draft"]:                       return "synthesize"
-    return "done"
+def route(state: Flow) -> str:
+    if state["draft"]:
+        return "done"
+    if state["errors"]:
+        return "give_up"                                     # any failure ends the run honestly
+    if state["steps"] >= state["max_steps"] or monotonic() >= state["deadline_at"]:
+        return "give_up"                                     # budgets
+    if not state["queries"]:
+        return "plan" if state["steps"] == 0 else "give_up"  # plan once, never loop on it
+    if state["cursor"] < len(state["queries"]):
+        return "search"
+    if state["kept"] is None:
+        return "screen"
+    if not state["kept"]:
+        return "give_up"                                     # screened, nothing survived
+    return "synthesize"
 ```
 
-- card(green, 🔍): Read It Top to Bottom
-  - Each line is one acceptance criterion from the decomposition table, in code
-  - `kept is None` vs `not kept` — the distinction from the State slide, doing real work
-  - There is no branch that depends on how the model *feels* about progress
+```text
+Router unit test — hand-written states, no API key, no database:
 
-- card(orange, ⚠️): The Bug This Prevents
-  - Without the `kept is None` case, an empty screen result sends the flow back to `screen` forever
-  - A router with no give-up branch is the most common cause of runaway agent bills
-  - Test the router on its own — it is a pure function of the state, so it needs no API key
+  fresh            -> plan          planned (2 queries)  -> search
+  searched_all     -> screen        screened, kept=[]    -> give_up
+  screened, kept=1 -> synthesize    errors=["search: …"] -> give_up
+  steps == max     -> give_up       draft present        -> done
+```
+
+- card(orange, ⚠️): The Order Is the Design
+  - Errors and budgets are checked **before** progress — otherwise a failing node keeps getting re-entered
+  - `plan` only when `steps == 0`: a plan that returned nothing must not be retried forever
+  - Write this test before you write a single prompt — it is the cheapest bug you will ever catch
 
 =====
 
 ## Slide: Plain Python Flow
 - type: practice
-- title: Step 3 — **Run It Without a Framework** (`flow_plain.py`)
-- subtitle: Twenty lines. This is the whole idea.
+- title: Step 5 — **Run It Without a Framework** (`flow_plain.py`)
+- subtitle: The loop, the budgets, the error path — and the reducer you must write yourself
 
 ```python
-import json, time
-
 NODES = {"plan": node_plan, "search": node_search, "screen": node_screen,
          "synthesize": node_synthesize, "give_up": node_give_up}
 
-def run(question: str, max_steps: int = 12, deadline_s: int = 120) -> Flow:
-    s: Flow = {"question": question, "queries": [], "cursor": 0,
-               "hits": [], "kept": None, "draft": "", "errors": []}
-    started = time.time()
+def run(question, max_steps=12, deadline_s=120, trace_path=None) -> Flow:
+    state = _initial_state(question, max_steps, deadline_s)   # validates the inputs
+    while True:
+        if state["draft"]:
+            break
+        if state["steps"] >= max_steps or monotonic() >= state["deadline_at"]:
+            state["errors"].append(f"step budget {max_steps} exhausted" if state["steps"] >= max_steps
+                                   else "deadline exceeded")
+            state.update(node_give_up(state)); state["steps"] += 1
+            trace_transition(state["steps"], "give_up", state, trace_path)
+            break
 
-    for step in range(max_steps):
-        if time.time() - started > deadline_s:
-            s["errors"].append("deadline exceeded"); break
-        nxt = route(s)
-        if nxt == "done":
+        node_name = route(state)
+        if node_name == "done":
             break
         try:
-            s.update(NODES[nxt](s))                      # merge the node's changes
-        except Exception as e:
-            s["errors"].append(f"{nxt}: {e}")
-            s.update(node_give_up(s)); break
-        with open("trace.jsonl", "a", encoding="utf-8") as f:   # every transition, logged
-            f.write(json.dumps({"step": step, "node": nxt,
-                                "kept": None if s["kept"] is None else len(s["kept"]),
-                                "hits": len(s["hits"])}, ensure_ascii=False) + "\n")
-    else:
-        s["errors"].append(f"step budget {max_steps} exhausted")
-    return s
+            updates = NODES[node_name](state)
+            for key, value in updates.items():      # ← the reducer, written by hand
+                if key in {"hits", "errors"}:
+                    state[key].extend(value)        # append-only fields
+                else:
+                    state[key] = value              # everything else is overwritten
+        except Exception as exc:                    # a failing node becomes a recorded error
+            state["errors"].append(f"{node_name}: {exc}")
+            ...                                     # trace it, run give_up, stop
+            break
+        state["steps"] += 1
+        trace_transition(state["steps"], node_name, state, trace_path)
+    return state
 ```
 
-- card(blue, 🧾): What You Just Built
-  - A step budget, a wall-clock deadline, an error path, and a trace file — the five guards from the lecture, minus checkpointing
-  - Checkpointing is the one that is genuinely annoying to write yourself. That is the next slide
+- card(pink, 🐛): The Classic Bug: `dict.update` Replaces the List
+  - The tempting one-liner `state.update(NODES[name](state))` **replaces** `hits` — so every search throws away the previous one
+  - Five queries × 3 hits would end as **3** hits instead of 15, and nothing would complain
+  - `Annotated[list, add]` in the state declares the intent; in plain Python you must honour it yourself. LangGraph does it for you — that is one concrete thing the framework buys
 
 =====
 
 ## Slide: The Same Flow in LangGraph
 - type: practice
-- title: Step 4 — **The Same Flow as a Graph** (`flow_graph.py`)
-- subtitle: Identical nodes, identical router — the framework supplies the loop
+- title: Step 6 — **The Same Flow as a Graph** (`flow_graph.py`)
+- subtitle: Same nodes, same router — plus a guard, because in a graph an uncaught exception ends everything
 
 ```python
-from langgraph.graph import StateGraph, START, END
 from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.graph import END, START, StateGraph
 
-builder = StateGraph(Flow)
-builder.add_node("plan", node_plan)
-builder.add_node("search", node_search)
-builder.add_node("screen", node_screen)
-builder.add_node("synthesize", node_synthesize)
-builder.add_node("give_up", node_give_up)
+def _guarded(node_name, node):
+    def invoke(state: Flow) -> dict:
+        if monotonic() >= state["deadline_at"]:
+            return {"errors": ["deadline exceeded"], "steps": state["steps"] + 1}
+        if state["steps"] >= state["max_steps"]:
+            return {"errors": [f"step budget {state['max_steps']} exhausted"],
+                    "steps": state["steps"] + 1}
+        try:
+            updates = node(state)
+            return {**updates, "steps": state["steps"] + 1}   # (+ budget check, see file)
+        except Exception as exc:
+            return {"errors": [f"{node_name}: {exc}"], "steps": state["steps"] + 1}
+    return invoke
 
-builder.add_edge(START, "plan")
-builder.add_conditional_edges("plan",   route, {"search": "search"})
-builder.add_conditional_edges("search", route, {"search": "search", "screen": "screen"})
-builder.add_conditional_edges("screen", route, {"synthesize": "synthesize",
-                                                "give_up": "give_up"})
-builder.add_edge("synthesize", END)
-builder.add_edge("give_up", END)
+def build_graph():
+    builder = StateGraph(Flow)
+    for name, fn in [("plan", node_plan), ("search", node_search),
+                     ("screen", node_screen), ("synthesize", node_synthesize)]:
+        builder.add_node(name, _guarded(name, fn))
+    builder.add_node("give_up", lambda s: {**node_give_up(s), "steps": s["steps"] + 1})
 
-graph = builder.compile(checkpointer=InMemorySaver())
+    builder.add_edge(START, "plan")
+    builder.add_conditional_edges("plan", route, {"search": "search", "give_up": "give_up"})
+    builder.add_conditional_edges("search", route,
+                                  {"search": "search", "screen": "screen", "give_up": "give_up"})
+    builder.add_conditional_edges("screen", route,
+                                  {"synthesize": "synthesize", "give_up": "give_up"})
+    builder.add_conditional_edges("synthesize", route, {"done": END, "give_up": "give_up"})
+    builder.add_edge("give_up", END)
+    return builder.compile(checkpointer=InMemorySaver())
+```
 
-cfg = {"configurable": {"thread_id": "run-1"}}
-result = graph.invoke({"question": "perovskite stability under humidity",
-                       "queries": [], "cursor": 0, "hits": [],
-                       "kept": None, "draft": "", "errors": []}, config=cfg)
-print(result["draft"])
-print(graph.get_graph().draw_ascii())        # the flow, drawn from the code
+- card(orange, 🔧): Three Things a Naive Graph Gets Wrong
+  - **Every conditional edge maps `"give_up"`.** If `route()` returns a key the mapping lacks, LangGraph raises — a `plan` edge that maps only `search` crashes the first time planning fails
+  - **`_guarded` wraps each node.** An exception inside a node aborts `graph.invoke()`; the guard turns it into `state["errors"]` so the router can route to `give_up`
+  - **`synthesize` routes conditionally** to `done` or `give_up`, so a failed summary is reported, not swallowed
+  - The file wraps `give_up` in a named function `_give_up`; the `lambda` here is only for brevity
+
+=====
+
+## Slide: Stream and Trace
+- type: practice
+- title: Step 7 — **Run, Stream, Trace** (`flow_graph.run`)
+- subtitle: Watch each node's update as it happens, and keep a record of every one
+
+```python
+graph = build_graph()
+
+def run(question, max_steps=12, deadline_s=120, trace_path=None) -> Flow:
+    state = {...}                                   # same initial state as flow_plain
+    config = {
+        "configurable": {"thread_id": f"week9-{uuid4()}"},  # a fresh thread per run
+        "recursion_limit": max_steps + 2,           # LangGraph's own hard stop
+    }
+    for update in graph.stream(state, config=config, stream_mode="updates"):
+        for node_name, changes in update.items():   # one dict per finished node
+            for key, value in changes.items():
+                state[key] = [*state[key], *value] if key in {"hits", "errors"} else value
+            trace_transition(state["steps"], node_name, state, trace_path)
+    return state
+
+# Draw the flow from the code itself — no extra package needed:
+print(graph.get_graph().draw_mermaid())             # paste into mermaid.live or your slides
 ```
 
 - card(green, 🎁): What the Framework Added
-  - **Checkpointing** — swap `InMemorySaver` for a SQLite saver and a crashed run resumes from its last node
-  - **Streaming** — `graph.stream(...)` yields each node's update as it happens, which is your progress bar
-  - **A drawing of your own flow**, generated from the code, so the diagram can never drift from reality
-  - **Interrupts** — pause at an approval node and resume later, which is Week 14's audit interface
+  - **Reducers** — `hits` and `errors` append by declaration, not by your loop
+  - **Streaming** — `stream_mode="updates"` yields each node's changes: your progress bar and your trace
+  - **A drawing of your own flow** — `draw_mermaid()` is generated from the graph, so it cannot drift from the code
+  - **`recursion_limit`** — a second, framework-level step budget behind your own
 
-- card(orange, ⚖️): What It Cost
-  - A dependency, a new vocabulary, and state updates that merge instead of mutate — a real source of confusion at first
-  - Nodes must return **partial updates**, not the whole state. Returning `s` itself will fight the reducers
+- card(pink, ⚠️): Two Gotchas
+  - `draw_ascii()` needs an extra package (`pip install grandalf`) — without it, it raises `ImportError`. Use `draw_mermaid()`
+  - `InMemorySaver` lives only as long as the process, and every run gets a new `thread_id` — so a killed run **cannot** be resumed. Resuming needs `pip install langgraph-checkpoint-sqlite`, a `SqliteSaver`, and a fixed `thread_id` (Bonus)
+
+=====
+
+## Slide: Running It
+- type: practice
+- title: Step 8 — **Run It and Read the Trace**
+- subtitle: A real run on a three-paper Week 6 catalog with local `qwen3.5:0.8b` — your numbers will differ
+
+```text
+$ cd practices
+$ python -m week9.run --mode plain --question "deep learning for automatic sleep stage scoring"
+
+Based on the provided research records, … addressed by SleePyCo (2024). This paper
+proposes a framework using feature pyramid and contrastive learning to score sleep
+stages from EEG data …  However, … HANARO (2023) … focuses on anomaly detection …
+and does not provide information relevant to sleep stage classification.
+
+Mode: plain | Queries: 5 | Hits: 15 | Kept: 2
+Trace: …\practices\week9\trace.jsonl
+```
+
+```text
+week9/trace.jsonl  (one line per transition)
+{"step": 1, "node": "plan",       "kept": null, "hits": 0,  "errors": []}
+{"step": 2, "node": "search",     "kept": null, "hits": 3,  "errors": []}
+   … three more searches: hits 6, 9, 12 …
+{"step": 6, "node": "search",     "kept": null, "hits": 15, "errors": []}
+{"step": 7, "node": "screen",     "kept": 2,    "hits": 15, "errors": []}
+{"step": 8, "node": "synthesize", "kept": 2,    "hits": 15, "errors": []}
+```
+
+- card(blue, 🔎): What to Read in It
+  - `hits` grows 3 → 15 because five queries matched the same three papers — screen de-duplicates them back to 2
+  - All searches finish within milliseconds; the two LLM nodes take the time (synthesis ≈ 20 s locally)
+  - Run `--mode graph` with the same question: same counts, same trace shape — the logic lives in `nodes.py`
 
 =====
 
 ## Slide: Break It On Purpose
 - type: practice
-- title: Step 5 — **Break Your Own Flow**
-- subtitle: The part of the session you will actually learn from
+- title: Step 9 — **Break Your Own Flow**
+- subtitle: Every one of these was run while preparing this slide — predict the result first
 
-- card(pink, 💣): Five Failures to Induce
-  - Make `search_papers` raise on the second call — does the flow give up cleanly, with the partial state intact?
-  - Return zero hits for every query — does it reach `give_up`, or loop?
-  - Have the planner return **eight** queries — does your step budget stop it at the right place?
-  - Feed a deliberately vague question ("tell me about materials") — where does it go wrong, and which node would have caught it?
-  - Kill the process mid-run, then re-invoke with the same `thread_id` — does the graph resume?
+| Try | Command change | What actually happens |
+|---|---|---|
+| **Ask about something your catalog lacks** | `--question "perovskite solar cell stability under humidity"` | 4 queries, 0 hits → screen keeps 0 → "No recent, relevant evidence…" · exit **0** |
+| **Starve the step budget** | `--max-steps 3` | plan + 2 searches → "step budget 3 exhausted" · exit **1** |
+| **Starve the clock** | `--deadline 2` | plan returns 5 queries but takes longer than 2 s → give_up before the first search · "deadline exceeded" · exit **1** |
+| **Break the model** | `--model no-such-model` | plan: "Error code: 404 … not found" → give_up · exit **1** |
+| **Remove the catalog** | rename `week6/papers.db` | search: "Week 6 paper database not found" → give_up · exit **1** |
+
+- card(pink, 🕳️): The One the Guards Cannot Catch
+  - The deadline is checked **between** nodes. A single LLM call that never ends is never interrupted
+  - While preparing this slide it happened **twice** on local `qwen3.5:0.8b`: one `synthesize` call and one `plan` call each hung for minutes, until the shell timeout killed the run. The reruns finished in about a minute
+  - Bonus fix: give `_chat()` a `max_tokens=` limit and the OpenAI client a `timeout=` — then a stuck call becomes an error the router can route
 
 - card(blue, 📊): What to Record
-  - For each failure: which node, which guard caught it, and what the trace file showed
-  - Which failures did the **plain** version handle worse than the graph version? Which ones better?
-  - Bring one trace excerpt to the discussion — it is the evidence for this week's forum question
-
-- highlight-quote: "You do not understand a flow until you have watched it fail in a way you predicted."
+  - For each row: which node failed, which guard caught it, what the trace's last line says, and the exit code
+  - Run one row in both modes — does `graph` behave identically? Where would it differ if `_guarded` were removed?
 
 =====
 
@@ -566,16 +809,17 @@ print(graph.get_graph().draw_ascii())        # the flow, drawn from the code
 - subtitle: Complete these tasks during the hands-on session
 
 - card(green, 📋): Checklist
-  - [ ] Write the decomposition table for **your own** research task before touching code: step, input, output, acceptance criterion
-  - [ ] Implement the four nodes and run `flow_plain.py` end to end
-  - [ ] Unit-test `route()` on hand-written states — no API key required
-  - [ ] Confirm the step budget, the deadline, and the give-up path each actually trigger
-  - [ ] Port the same flow to `flow_graph.py` and diff the behaviour
-  - [ ] Print `draw_ascii()` and check the picture matches the flow you intended
-  - [ ] Induce at least **three** of the five failures and record what happened
-  - [ ] (Bonus) Add a validation gate after `plan`: reject duplicate or over-long queries and retry once
-  - [ ] (Bonus) Add an approval node before `synthesize` and resume the run after approving
-  - [ ] (Bonus) Parallelize `search` across queries and measure the latency difference
+  - [ ] Write the decomposition table for **your own** research task first: step, input, output, acceptance criterion
+  - [ ] Confirm `practices/week6/papers.db` exists (run the Week 6 app once) and contains **your** papers
+  - [ ] `pip install -r week9/requirements.txt`, then `python -m week9.run --mode plain` with a question your catalog can answer
+  - [ ] Open `trace.jsonl` and explain every line: why does `hits` grow, why does `kept` shrink?
+  - [ ] Unit-test `route()` on hand-written states — no API key, no database
+  - [ ] Run the same question with `--mode graph` and compare the output and the trace
+  - [ ] Print `graph.get_graph().draw_mermaid()` and check the picture matches the flow you intended
+  - [ ] Run at least **three** rows of the Break-It table and record node, guard, last trace line, exit code
+  - [ ] Tighten or loosen one screening criterion (year, relevance threshold) and explain what changed in `kept`
+  - [ ] (Bonus) Add `max_tokens` and a client `timeout` to `_chat()` so a stuck LLM call becomes a routed error
+  - [ ] (Bonus) Add a human approval node before `synthesize`, and resume the run after approving (`SqliteSaver` + fixed `thread_id`)
 
 =====
 
@@ -822,7 +1066,7 @@ Anthropic Free Online Courses
   - Workflows run **predefined code paths**; agents choose their own — prefer the workflow and buy agency only where it pays. Five patterns, typed state, an acceptance criterion per step, and five guards: gates, bounded retries, budgets, checkpoints, and an explicit give-up path
 
 - card(green, 💻): Practice
-  - Built the same literature-triage flow twice — plain Python and **LangGraph** — then broke it on purpose and watched each guard fire
+  - Built the same literature-triage flow over your **Week 6 paper catalog** twice — plain Python and **LangGraph** — unit-tested the router, read the trace, then broke it five ways and watched each guard fire (and found the one no guard catches)
 
 - card(orange, 🗣️): Discussion
   - Week 7 review: all 8 of you made the human accountable, and the question moved from **who** to **where** — Khine's "stop where a mistake becomes expensive", Rustam's PilotLab gate, Minh's feedback loop vs Seongsu's "messenger". Today turns each of those into a node, a criterion, or an exit. And vagueness is not tolerated by a flow — it is **revealed** by it

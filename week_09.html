@@ -1089,37 +1089,37 @@ class Flow(TypedDict):
     <section class="slide" id="slide-16">
       <div class="slide-content">
         <h2 class="slide-title">What We'll <strong>Build</strong> Today</h2>
-        <p class="slide-subtitle">The same literature-triage flow twice — once in plain Python, once in LangGraph</p>
+        <p class="slide-subtitle">One literature-triage flow, implemented twice — the complete code is in <code class="inline-code">practices/week9/</code> (<code class="inline-code">week9.zip</code>)</p>
         <div class="cards-grid">
           <div class="card card-blue">
             <div class="card-header"><span class="icon">🎯</span> The Flow</div>
             <div class="card-body">
               <ul>
-                <li><strong>plan</strong> → propose 3–5 search queries from the research question</li>
-                <li><strong>search</strong> → run one query at a time against a paper source (Week 6's tools)</li>
-                <li><strong>screen</strong> → keep recent, relevant hits; stop if nothing survives</li>
-                <li><strong>synthesize</strong> → write a grounded summary of what was kept</li>
-                <li><strong>give_up</strong> → an explicit, honest failure path</li>
+                <li><strong>plan</strong> → the LLM proposes 3–5 search queries for your research question</li>
+                <li><strong>search</strong> → one query at a time against <strong>your Week 6 paper catalog</strong> (<code class="inline-code">papers.db</code>)</li>
+                <li><strong>screen</strong> → keep recent, relevant, de-duplicated hits — stop if nothing survives</li>
+                <li><strong>synthesize</strong> → the LLM writes a cited summary from the kept records only</li>
+                <li><strong>give_up</strong> → an explicit, honest failure report</li>
               </ul>
             </div>
           </div>
           <div class="card card-green">
-            <div class="card-header"><span class="icon">🛠️</span> Two Implementations</div>
+            <div class="card-header"><span class="icon">🛠️</span> Two Implementations, One <code class="inline-code">nodes.py</code></div>
             <div class="card-body">
               <ul>
-                <li><code class="inline-code">flow_plain.py</code> — nodes, a router, a state dict, a step budget. <strong>No framework</strong></li>
-                <li><code class="inline-code">flow_graph.py</code> — the identical logic as a <code class="inline-code">StateGraph</code>, with checkpointing for free</li>
-                <li>Building both is the point: you will see exactly what the framework buys you</li>
+                <li><code class="inline-code">flow_plain.py</code> — a <code class="inline-code">while</code> loop, a router, a state dict, budgets. <strong>No framework</strong></li>
+                <li><code class="inline-code">flow_graph.py</code> — the identical logic as a LangGraph <code class="inline-code">StateGraph</code> with a checkpointer</li>
+                <li>Both import the <strong>same</strong> state, nodes and router from <code class="inline-code">nodes.py</code> — so any difference you see comes from the runner, not the logic</li>
               </ul>
             </div>
           </div>
           <div class="card card-orange">
-            <div class="card-header"><span class="icon">📁</span> Files</div>
+            <div class="card-header"><span class="icon">🗄️</span> Where the Papers Come From</div>
             <div class="card-body">
               <ul>
-                <li><code class="inline-code">nodes.py</code> — the four node functions (LLM calls + tools from Week 4/6)</li>
-                <li><code class="inline-code">flow_plain.py</code> · <code class="inline-code">flow_graph.py</code> · <code class="inline-code">run.py</code></li>
-                <li><code class="inline-code">trace.jsonl</code> — every transition, appended as it happens</li>
+                <li>No web search: <code class="inline-code">search_papers()</code> reads the SQLite catalog the <strong>Week 6 app</strong> built from your PDFs</li>
+                <li>Relevance = the share of query words found in a paper's fields (deterministic, no LLM)</li>
+                <li>So the flow can only find what your Week 6 catalog contains — ask about your own papers</li>
               </ul>
             </div>
           </div>
@@ -1131,101 +1131,160 @@ class Flow(TypedDict):
           <div class="flow-arrow">➔</div>
           <div class="flow-step">screen</div>
           <div class="flow-arrow">➔</div>
-          <div class="flow-step">synthesize</div>
+          <div class="flow-step">synthesize | give_up</div>
           <div class="flow-arrow">➔</div>
-          <div class="flow-step">verify</div>
-          <div class="flow-arrow">➔</div>
-          <div class="flow-step">report</div>
+          <div class="flow-step">trace.jsonl</div>
         </div>
       </div>
     </section>
     <section class="slide practice-slide" id="slide-17">
       <div class="slide-content">
-        <h2 class="slide-title">Step 0 — <strong>Setup</strong></h2>
-        <p class="slide-subtitle">One new dependency</p>
-        <pre class="code-block"><code class="language-bash">cd practices/week9
-pip install langgraph openai python-dotenv        # plus pandas if you reuse Week 6/7 code
-python run.py --engine plain    # start here
-python run.py --engine graph    # then compare</code></pre>
+        <h2 class="slide-title">Step 0 — <strong>Setup</strong> (Week 6 First, Then Week 9)</h2>
+        <p class="slide-subtitle">Week 9 reuses Week 6's database and LLM client — both must be in place</p>
+        <pre class="code-block"><code class="language-bash"># 0) The Week 6 catalog must exist: practices/week6/papers.db
+cd practices/week6
+streamlit run app.py        # on start it syncs mds/*.md into papers.db — then close it
+
+# 1) Week 9 dependencies (Python 3.10 or newer)
+cd ../week9
+pip install -r requirements.txt     # openai, python-dotenv, pandas, langgraph
+
+# 2) Run from practices/ — week9 is a Python package
+cd ..
+python -m week9.run --mode plain --question "deep learning for automatic sleep stage scoring"
+python -m week9.run --mode graph --question "deep learning for automatic sleep stage scoring"</code></pre>
+        <pre class="code-block"><code class="language-text">practices/
+├── .env                  # GOOGLE_API_KEY / GEMINI_MODEL / OLLAMA_MODEL — shared by every week
+├── week6/
+│   ├── papers.db         # ← the catalog Week 9 searches
+│   ├── db_manager.py     # get_connection()
+│   └── llm_client.py     # get_client(provider, model_name)
+└── week9/
+    ├── __init__.py       # makes week9 a package
+    ├── nodes.py          # state, helpers, nodes, router, trace
+    ├── flow_plain.py     # the loop, written by hand
+    ├── flow_graph.py     # the same flow as a StateGraph
+    ├── run.py            # command-line entry point
+    └── requirements.txt</code></pre>
         <div class="cards-grid">
           <div class="card card-yellow">
-            <div class="card-header"><span class="icon">💡</span> Why Plain Python First</div>
+            <div class="card-header"><span class="icon">💡</span> Three Things That Stop It Running</div>
             <div class="card-body">
               <ul>
-                <li>LangGraph is small, but it is still a framework, and frameworks hide the thing you are trying to learn</li>
-                <li>After you have written the router yourself, <code class="inline-code">add_conditional_edges</code> reads like a label rather than magic</li>
-                <li>If your midterm project has a simple flow, plain Python may remain the right answer</li>
+                <li><strong>No <code class="inline-code">papers.db</code></strong> → <code class="inline-code">search</code> fails with "Week 6 paper database not found". Run the Week 6 app once</li>
+                <li><strong>Running <code class="inline-code">flow_plain.py</code> directly</strong> → it uses relative imports (<code class="inline-code">from .nodes import …</code>). Always go through <code class="inline-code">run.py</code>: <code class="inline-code">python -m week9.run</code> from <code class="inline-code">practices/</code>, or <code class="inline-code">python week9/run.py</code></li>
+                <li><strong>Ollama not running / model not pulled</strong> → <code class="inline-code">plan</code> fails with a connection or 404 error, and the flow gives up cleanly. Default is Ollama <code class="inline-code">qwen3.5:0.8b</code>; pass <code class="inline-code">--provider Gemini</code> to use the cloud</li>
               </ul>
             </div>
           </div>
         </div>
       </div>
     </section>
-    <section class="slide practice-slide" id="slide-18">
+    <section class="slide" id="slide-18">
       <div class="slide-content">
-        <h2 class="slide-title">Step 1 — <strong>State and Nodes</strong> (<code class="inline-code">nodes.py</code>)</h2>
-        <p class="slide-subtitle">Each node does one thing and declares what it changed</p>
-        <pre class="code-block"><code class="language-python">from typing import Annotated, TypedDict
-from operator import add
-
-class Flow(TypedDict):
-    question: str
-    queries: list[str]
-    cursor: int
-    hits: Annotated[list, add]      # append-only
-    kept: list | None               # None = not screened yet
-    draft: str
-    errors: Annotated[list, add]
-
-def node_plan(s: Flow) -&gt; dict:                     # returns ONLY what changed
-    queries = propose_queries(s["question"])        # LLM + JSON schema (Week 3)
-    return {"queries": queries[:5], "cursor": 0}
-
-def node_search(s: Flow) -&gt; dict:
-    q = s["queries"][s["cursor"]]
-    return {"hits": search_papers(q), "cursor": s["cursor"] + 1}   # tool, deterministic
-
-def node_screen(s: Flow) -&gt; dict:
-    kept = [h for h in s["hits"] if h["year"] &gt;= 2023][:20]
-    return {"kept": kept}
-
-def node_synthesize(s: Flow) -&gt; dict:
-    return {"draft": write_summary(s["kept"])}      # facts-only prompt (Week 7)
-
-def node_give_up(s: Flow) -&gt; dict:
-    return {"draft": f"No usable evidence for {s['question']!r}. "
-                     f"Tried {len(s['queries'])} queries, {len(s['hits'])} hits, 0 kept."}</code></pre>
+        <h2 class="slide-title"><code class="inline-code">run.py</code> — <strong>Options and Exit Codes</strong></h2>
+        <p class="slide-subtitle">Everything the experiments in Step 8 need is a flag</p>
+        <table class="styled-table">
+          <thead>
+            <tr>
+              <th>Option</th>
+              <th>Default</th>
+              <th>What it does</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code class="inline-code">--mode</code></td>
+              <td><code class="inline-code">plain</code></td>
+              <td><code class="inline-code">plain</code> (hand-written loop) or <code class="inline-code">graph</code> (LangGraph)</td>
+            </tr>
+            <tr>
+              <td><code class="inline-code">--question</code></td>
+              <td>prompts you</td>
+              <td>The research question</td>
+            </tr>
+            <tr>
+              <td><code class="inline-code">--provider</code></td>
+              <td><code class="inline-code">Ollama</code></td>
+              <td><code class="inline-code">Ollama</code>, <code class="inline-code">Gemini</code> or <code class="inline-code">OpenAI</code> — via Week 6 <code class="inline-code">get_client()</code></td>
+            </tr>
+            <tr>
+              <td><code class="inline-code">--model</code></td>
+              <td>provider default</td>
+              <td>Overrides <code class="inline-code">OLLAMA_MODEL</code> / <code class="inline-code">GEMINI_MODEL</code> / <code class="inline-code">OPENAI_MODEL</code></td>
+            </tr>
+            <tr>
+              <td><code class="inline-code">--max-steps</code></td>
+              <td><code class="inline-code">12</code></td>
+              <td>Step budget — the router gives up when it is spent</td>
+            </tr>
+            <tr>
+              <td><code class="inline-code">--deadline</code></td>
+              <td><code class="inline-code">120</code></td>
+              <td>Wall-clock budget in seconds, checked between nodes</td>
+            </tr>
+            <tr>
+              <td><code class="inline-code">--trace-path</code></td>
+              <td><code class="inline-code">week9/trace.jsonl</code></td>
+              <td>Every transition is <strong>appended</strong> here</td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="cards-grid">
+          <div class="card card-blue">
+            <div class="card-header"><span class="icon">🚦</span> Exit Codes Are Part of the Interface</div>
+            <div class="card-body">
+              <ul>
+                <li><code class="inline-code">0</code> — finished: a cited summary, <strong>or</strong> an honest "no recent, relevant evidence" report</li>
+                <li><code class="inline-code">1</code> — finished with errors (budget, deadline, API or file failure) — the draft says why</li>
+                <li><code class="inline-code">2</code> — bad input (empty question, non-positive budget)</li>
+                <li>A script that wraps this flow can now tell "no evidence" from "broken" without reading the text</li>
+              </ul>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
     <section class="slide practice-slide" id="slide-19">
       <div class="slide-content">
-        <h2 class="slide-title">Step 2 — <strong>The Router</strong> — Where the Design Lives</h2>
-        <p class="slide-subtitle">Every branch is a criterion you wrote down</p>
-        <pre class="code-block"><code class="language-python">def route(s: Flow) -&gt; str:
-    if not s["queries"]:                     return "plan"
-    if s["cursor"] &lt; len(s["queries"]):      return "search"
-    if s["kept"] is None:                    return "screen"
-    if not s["kept"]:                        return "give_up"      # explicit failure
-    if not s["draft"]:                       return "synthesize"
-    return "done"</code></pre>
+        <h2 class="slide-title">Step 1 — <strong>The State</strong> (<code class="inline-code">nodes.py</code>)</h2>
+        <p class="slide-subtitle">The contract every node reads from and writes to — budgets included</p>
+        <pre class="code-block"><code class="language-python">from typing import Annotated, TypedDict
+from operator import add
+
+class Paper(TypedDict, total=False):      # one row of the Week 6 catalog
+    title: str
+    year: int | None
+    journal: str
+    doi: str | None
+    methodology: str
+    key_findings: str
+    limitations: str
+    abstract: str
+    authors: str
+    keywords: str
+    datasets: str
+    relevance: float                      # added by search_papers()
+
+class Flow(TypedDict):
+    question: str
+    queries: list[str]                    # written by plan
+    cursor: int                           # which query search runs next
+    hits: Annotated[list[Paper], add]     # reducer: nodes APPEND, never overwrite
+    kept: list[Paper] | None              # None = not screened yet; [] = screened, nothing left
+    draft: str                            # the final artefact (summary or give-up report)
+    errors: Annotated[list[str], add]     # every failure, kept for the trace
+    steps: int                            # step budget used so far
+    max_steps: int                        # step budget
+    deadline_at: float                    # time.monotonic() value when we must stop</code></pre>
         <div class="cards-grid">
-          <div class="card card-green">
-            <div class="card-header"><span class="icon">🔍</span> Read It Top to Bottom</div>
+          <div class="card card-blue">
+            <div class="card-header"><span class="icon">📐</span> Why the Budgets Live in the State</div>
             <div class="card-body">
               <ul>
-                <li>Each line is one acceptance criterion from the decomposition table, in code</li>
-                <li><code class="inline-code">kept is None</code> vs <code class="inline-code">not kept</code> — the distinction from the State slide, doing real work</li>
-                <li>There is no branch that depends on how the model <em>feels</em> about progress</li>
-              </ul>
-            </div>
-          </div>
-          <div class="card card-orange">
-            <div class="card-header"><span class="icon">⚠️</span> The Bug This Prevents</div>
-            <div class="card-body">
-              <ul>
-                <li>Without the <code class="inline-code">kept is None</code> case, an empty screen result sends the flow back to <code class="inline-code">screen</code> forever</li>
-                <li>A router with no give-up branch is the most common cause of runaway agent bills</li>
-                <li>Test the router on its own — it is a pure function of the state, so it needs no API key</li>
+                <li>The router is a <strong>pure function of the state</strong>. Put <code class="inline-code">steps</code>, <code class="inline-code">max_steps</code> and <code class="inline-code">deadline_at</code> in the state and the router can enforce them — and you can unit-test that without an API key</li>
+                <li><code class="inline-code">deadline_at</code> uses <code class="inline-code">time.monotonic()</code>, which never jumps when the system clock changes</li>
+                <li><code class="inline-code">kept: None</code> vs <code class="inline-code">kept: []</code> is the distinction the router needs to tell "screen hasn't run" from "screen found nothing"</li>
               </ul>
             </div>
           </div>
@@ -1234,43 +1293,55 @@ def node_give_up(s: Flow) -&gt; dict:
     </section>
     <section class="slide practice-slide" id="slide-20">
       <div class="slide-content">
-        <h2 class="slide-title">Step 3 — <strong>Run It Without a Framework</strong> (<code class="inline-code">flow_plain.py</code>)</h2>
-        <p class="slide-subtitle">Twenty lines. This is the whole idea.</p>
-        <pre class="code-block"><code class="language-python">import json, time
+        <h2 class="slide-title">Step 2 — <strong>The Three Helpers</strong> That Touch the World (<code class="inline-code">nodes.py</code>)</h2>
+        <p class="slide-subtitle">Two LLM calls and one database query — this is where the flow touches the world</p>
+        <pre class="code-block"><code class="language-python">def propose_queries(question: str) -&gt; list[str]:
+    content = _chat([
+        {"role": "system", "content": "Create 3 to 5 concise literature-search queries for the "
+                                      "research question. Return only a JSON array of strings."},
+        {"role": "user", "content": question},
+    ], temperature=0.2)
+    return _parse_queries(content)    # finds the JSON list; rejects &lt; 3 queries; keeps ≤ 5
 
-NODES = {"plan": node_plan, "search": node_search, "screen": node_screen,
-         "synthesize": node_synthesize, "give_up": node_give_up}
+def search_papers(query: str) -&gt; list[Paper]:
+    """Search the Week 6 SQLite paper catalog using one query."""
+    terms = _tokens(query)            # lower-cased words, stop words removed
+    with get_connection(WEEK6_DIR) as connection:
+        rows = connection.execute("SELECT title, year, journal, doi, methodology, "
+                                  "key_findings, limitations, abstract, authors_str, "
+                                  "keywords_str, datasets_str FROM papers").fetchall()
+    hits = []
+    for row in rows:
+        paper = ...                   # one Paper dict per row (see nodes.py)
+        paper_terms = set(_tokens(" ".join(str(v or "") for v in paper.values())))
+        matched = sum(term in paper_terms for term in terms)
+        if matched:
+            paper["relevance"] = matched / len(terms)     # share of query words found
+            hits.append(paper)
+    return sorted(hits, key=lambda p: p.get("relevance", 0), reverse=True)
 
-def run(question: str, max_steps: int = 12, deadline_s: int = 120) -&gt; Flow:
-    s: Flow = {"question": question, "queries": [], "cursor": 0,
-               "hits": [], "kept": None, "draft": "", "errors": []}
-    started = time.time()
-
-    for step in range(max_steps):
-        if time.time() - started &gt; deadline_s:
-            s["errors"].append("deadline exceeded"); break
-        nxt = route(s)
-        if nxt == "done":
-            break
-        try:
-            s.update(NODES[nxt](s))                      # merge the node's changes
-        except Exception as e:
-            s["errors"].append(f"{nxt}: {e}")
-            s.update(node_give_up(s)); break
-        with open("trace.jsonl", "a", encoding="utf-8") as f:   # every transition, logged
-            f.write(json.dumps({"step": step, "node": nxt,
-                                "kept": None if s["kept"] is None else len(s["kept"]),
-                                "hits": len(s["hits"])}, ensure_ascii=False) + "\n")
-    else:
-        s["errors"].append(f"step budget {max_steps} exhausted")
-    return s</code></pre>
+def write_summary(papers: list[Paper], question: str) -&gt; str:
+    # System prompt: "Use only facts in the records, cite each claim with the paper title
+    # and year, and state when the records do not establish an answer."
+    return _chat([...], temperature=0.2)</code></pre>
         <div class="cards-grid">
-          <div class="card card-blue">
-            <div class="card-header"><span class="icon">🧾</span> What You Just Built</div>
+          <div class="card card-green">
+            <div class="card-header"><span class="icon">🚧</span> <code class="inline-code">_parse_queries</code> Is a Validation Gate</div>
             <div class="card-body">
               <ul>
-                <li>A step budget, a wall-clock deadline, an error path, and a trace file — the five guards from the lecture, minus checkpointing</li>
-                <li>Checkpointing is the one that is genuinely annoying to write yourself. That is the next slide</li>
+                <li>The lecture's "gate after every LLM node", in five lines: no JSON list → error; fewer than 3 usable queries → error</li>
+                <li>A raised error never crashes the run — it lands in <code class="inline-code">state["errors"]</code> and the router sends the flow to <code class="inline-code">give_up</code></li>
+                <li><code class="inline-code">_chat()</code> also raises on an empty reply, so "the model said nothing" is a recorded failure, not a blank summary</li>
+              </ul>
+            </div>
+          </div>
+          <div class="card card-orange">
+            <div class="card-header"><span class="icon">🔍</span> Keyword Relevance Is Crude — On Purpose</div>
+            <div class="card-body">
+              <ul>
+                <li>In our test, an anomaly-detection paper passed screening for a <strong>sleep-scoring</strong> question: "deep learning" matched</li>
+                <li>The screen's thresholds are the acceptance criteria — and you can watch them be too loose</li>
+                <li>The synthesis step then said so: "this paper … does not provide information relevant to sleep stage classification"</li>
               </ul>
             </div>
           </div>
@@ -1279,52 +1350,49 @@ def run(question: str, max_steps: int = 12, deadline_s: int = 120) -&gt; Flow:
     </section>
     <section class="slide practice-slide" id="slide-21">
       <div class="slide-content">
-        <h2 class="slide-title">Step 4 — <strong>The Same Flow as a Graph</strong> (<code class="inline-code">flow_graph.py</code>)</h2>
-        <p class="slide-subtitle">Identical nodes, identical router — the framework supplies the loop</p>
-        <pre class="code-block"><code class="language-python">from langgraph.graph import StateGraph, START, END
-from langgraph.checkpoint.memory import InMemorySaver
+        <h2 class="slide-title">Step 3 — <strong>The Nodes</strong> Return Only What Changed (<code class="inline-code">nodes.py</code>)</h2>
+        <p class="slide-subtitle">Five small functions — each one a step you can test, retry, or replace</p>
+        <pre class="code-block"><code class="language-python">def node_plan(state: Flow) -&gt; dict:
+    return {"queries": propose_queries(state["question"])[:5], "cursor": 0}
 
-builder = StateGraph(Flow)
-builder.add_node("plan", node_plan)
-builder.add_node("search", node_search)
-builder.add_node("screen", node_screen)
-builder.add_node("synthesize", node_synthesize)
-builder.add_node("give_up", node_give_up)
+def node_search(state: Flow) -&gt; dict:
+    query = state["queries"][state["cursor"]]
+    return {"hits": search_papers(query), "cursor": state["cursor"] + 1}
 
-builder.add_edge(START, "plan")
-builder.add_conditional_edges("plan",   route, {"search": "search"})
-builder.add_conditional_edges("search", route, {"search": "search", "screen": "screen"})
-builder.add_conditional_edges("screen", route, {"synthesize": "synthesize",
-                                                "give_up": "give_up"})
-builder.add_edge("synthesize", END)
-builder.add_edge("give_up", END)
+def node_screen(state: Flow) -&gt; dict:
+    kept, seen = [], set()
+    for paper in state["hits"]:
+        if (not isinstance(paper.get("year"), int) or paper["year"] &lt; 2023
+                or paper.get("relevance", 0) &lt; 0.5):
+            continue                                  # acceptance criteria, in code
+        identity = str(paper.get("doi") or paper.get("title", "")).casefold()
+        if identity and identity not in seen:         # the same paper is hit by several queries
+            kept.append(paper)
+            seen.add(identity)
+        if len(kept) == 20:
+            break
+    return {"kept": kept}
 
-graph = builder.compile(checkpointer=InMemorySaver())
+def node_synthesize(state: Flow) -&gt; dict:
+    return {"draft": write_summary(state["kept"] or [], state["question"])}
 
-cfg = {"configurable": {"thread_id": "run-1"}}
-result = graph.invoke({"question": "perovskite stability under humidity",
-                       "queries": [], "cursor": 0, "hits": [],
-                       "kept": None, "draft": "", "errors": []}, config=cfg)
-print(result["draft"])
-print(graph.get_graph().draw_ascii())        # the flow, drawn from the code</code></pre>
+def node_give_up(state: Flow) -&gt; dict:
+    if state["errors"]:                               # broken: say what broke
+        draft = (f"Literature triage could not be completed for {state['question']!r}. "
+                 f"Tried {len(state['queries'])} queries and found {len(state['hits'])} hits. "
+                 f"Reason: {'; '.join(state['errors'])}")
+    else:                                             # honest: nothing qualified
+        draft = (f"No recent, relevant evidence was found for {state['question']!r}. "
+                 f"Tried {len(state['queries'])} queries and screened {len(state['hits'])} hits.")
+    return {"draft": draft}</code></pre>
         <div class="cards-grid">
-          <div class="card card-green">
-            <div class="card-header"><span class="icon">🎁</span> What the Framework Added</div>
+          <div class="card card-blue">
+            <div class="card-header"><span class="icon">🧾</span> Two Kinds of Giving Up</div>
             <div class="card-body">
               <ul>
-                <li><strong>Checkpointing</strong> — swap <code class="inline-code">InMemorySaver</code> for a SQLite saver and a crashed run resumes from its last node</li>
-                <li><strong>Streaming</strong> — <code class="inline-code">graph.stream(...)</code> yields each node's update as it happens, which is your progress bar</li>
-                <li><strong>A drawing of your own flow</strong>, generated from the code, so the diagram can never drift from reality</li>
-                <li><strong>Interrupts</strong> — pause at an approval node and resume later, which is Week 14's audit interface</li>
-              </ul>
-            </div>
-          </div>
-          <div class="card card-orange">
-            <div class="card-header"><span class="icon">⚖️</span> What It Cost</div>
-            <div class="card-body">
-              <ul>
-                <li>A dependency, a new vocabulary, and state updates that merge instead of mutate — a real source of confusion at first</li>
-                <li>Nodes must return <strong>partial updates</strong>, not the whole state. Returning <code class="inline-code">s</code> itself will fight the reducers</li>
+                <li><strong>Errors</strong> (budget, deadline, API, missing database) → "could not be completed … Reason: …"</li>
+                <li><strong>No evidence</strong> → "No recent, relevant evidence was found" — a correct answer, not a failure</li>
+                <li>The de-duplication matters: five queries over the same catalog return the same paper five times</li>
               </ul>
             </div>
           </div>
@@ -1333,18 +1401,274 @@ print(graph.get_graph().draw_ascii())        # the flow, drawn from the code</co
     </section>
     <section class="slide practice-slide" id="slide-22">
       <div class="slide-content">
-        <h2 class="slide-title">Step 5 — <strong>Break Your Own Flow</strong></h2>
-        <p class="slide-subtitle">The part of the session you will actually learn from</p>
+        <h2 class="slide-title">Step 4 — <strong>The Router</strong> — Where the Design Lives (<code class="inline-code">nodes.py</code>)</h2>
+        <p class="slide-subtitle">Read it top to bottom: every line is a decision you wrote down</p>
+        <pre class="code-block"><code class="language-python">def route(state: Flow) -&gt; str:
+    if state["draft"]:
+        return "done"
+    if state["errors"]:
+        return "give_up"                                     # any failure ends the run honestly
+    if state["steps"] &gt;= state["max_steps"] or monotonic() &gt;= state["deadline_at"]:
+        return "give_up"                                     # budgets
+    if not state["queries"]:
+        return "plan" if state["steps"] == 0 else "give_up"  # plan once, never loop on it
+    if state["cursor"] &lt; len(state["queries"]):
+        return "search"
+    if state["kept"] is None:
+        return "screen"
+    if not state["kept"]:
+        return "give_up"                                     # screened, nothing survived
+    return "synthesize"</code></pre>
+        <pre class="code-block"><code class="language-text">Router unit test — hand-written states, no API key, no database:
+
+  fresh            -&gt; plan          planned (2 queries)  -&gt; search
+  searched_all     -&gt; screen        screened, kept=[]    -&gt; give_up
+  screened, kept=1 -&gt; synthesize    errors=["search: …"] -&gt; give_up
+  steps == max     -&gt; give_up       draft present        -&gt; done</code></pre>
         <div class="cards-grid">
-          <div class="card card-pink">
-            <div class="card-header"><span class="icon">💣</span> Five Failures to Induce</div>
+          <div class="card card-orange">
+            <div class="card-header"><span class="icon">⚠️</span> The Order Is the Design</div>
             <div class="card-body">
               <ul>
-                <li>Make <code class="inline-code">search_papers</code> raise on the second call — does the flow give up cleanly, with the partial state intact?</li>
-                <li>Return zero hits for every query — does it reach <code class="inline-code">give_up</code>, or loop?</li>
-                <li>Have the planner return <strong>eight</strong> queries — does your step budget stop it at the right place?</li>
-                <li>Feed a deliberately vague question ("tell me about materials") — where does it go wrong, and which node would have caught it?</li>
-                <li>Kill the process mid-run, then re-invoke with the same <code class="inline-code">thread_id</code> — does the graph resume?</li>
+                <li>Errors and budgets are checked <strong>before</strong> progress — otherwise a failing node keeps getting re-entered</li>
+                <li><code class="inline-code">plan</code> only when <code class="inline-code">steps == 0</code>: a plan that returned nothing must not be retried forever</li>
+                <li>Write this test before you write a single prompt — it is the cheapest bug you will ever catch</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="slide practice-slide" id="slide-23">
+      <div class="slide-content">
+        <h2 class="slide-title">Step 5 — <strong>Run It Without a Framework</strong> (<code class="inline-code">flow_plain.py</code>)</h2>
+        <p class="slide-subtitle">The loop, the budgets, the error path — and the reducer you must write yourself</p>
+        <pre class="code-block"><code class="language-python">NODES = {"plan": node_plan, "search": node_search, "screen": node_screen,
+         "synthesize": node_synthesize, "give_up": node_give_up}
+
+def run(question, max_steps=12, deadline_s=120, trace_path=None) -&gt; Flow:
+    state = _initial_state(question, max_steps, deadline_s)   # validates the inputs
+    while True:
+        if state["draft"]:
+            break
+        if state["steps"] &gt;= max_steps or monotonic() &gt;= state["deadline_at"]:
+            state["errors"].append(f"step budget {max_steps} exhausted" if state["steps"] &gt;= max_steps
+                                   else "deadline exceeded")
+            state.update(node_give_up(state)); state["steps"] += 1
+            trace_transition(state["steps"], "give_up", state, trace_path)
+            break
+
+        node_name = route(state)
+        if node_name == "done":
+            break
+        try:
+            updates = NODES[node_name](state)
+            for key, value in updates.items():      # ← the reducer, written by hand
+                if key in {"hits", "errors"}:
+                    state[key].extend(value)        # append-only fields
+                else:
+                    state[key] = value              # everything else is overwritten
+        except Exception as exc:                    # a failing node becomes a recorded error
+            state["errors"].append(f"{node_name}: {exc}")
+            ...                                     # trace it, run give_up, stop
+            break
+        state["steps"] += 1
+        trace_transition(state["steps"], node_name, state, trace_path)
+    return state</code></pre>
+        <div class="cards-grid">
+          <div class="card card-pink">
+            <div class="card-header"><span class="icon">🐛</span> The Classic Bug: <code class="inline-code">dict.update</code> Replaces the List</div>
+            <div class="card-body">
+              <ul>
+                <li>The tempting one-liner <code class="inline-code">state.update(NODES[name](state))</code> <strong>replaces</strong> <code class="inline-code">hits</code> — so every search throws away the previous one</li>
+                <li>Five queries × 3 hits would end as <strong>3</strong> hits instead of 15, and nothing would complain</li>
+                <li><code class="inline-code">Annotated[list, add]</code> in the state declares the intent; in plain Python you must honour it yourself. LangGraph does it for you — that is one concrete thing the framework buys</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="slide practice-slide" id="slide-24">
+      <div class="slide-content">
+        <h2 class="slide-title">Step 6 — <strong>The Same Flow as a Graph</strong> (<code class="inline-code">flow_graph.py</code>)</h2>
+        <p class="slide-subtitle">Same nodes, same router — plus a guard, because in a graph an uncaught exception ends everything</p>
+        <pre class="code-block"><code class="language-python">from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.graph import END, START, StateGraph
+
+def _guarded(node_name, node):
+    def invoke(state: Flow) -&gt; dict:
+        if monotonic() &gt;= state["deadline_at"]:
+            return {"errors": ["deadline exceeded"], "steps": state["steps"] + 1}
+        if state["steps"] &gt;= state["max_steps"]:
+            return {"errors": [f"step budget {state['max_steps']} exhausted"],
+                    "steps": state["steps"] + 1}
+        try:
+            updates = node(state)
+            return {**updates, "steps": state["steps"] + 1}   # (+ budget check, see file)
+        except Exception as exc:
+            return {"errors": [f"{node_name}: {exc}"], "steps": state["steps"] + 1}
+    return invoke
+
+def build_graph():
+    builder = StateGraph(Flow)
+    for name, fn in [("plan", node_plan), ("search", node_search),
+                     ("screen", node_screen), ("synthesize", node_synthesize)]:
+        builder.add_node(name, _guarded(name, fn))
+    builder.add_node("give_up", lambda s: {**node_give_up(s), "steps": s["steps"] + 1})
+
+    builder.add_edge(START, "plan")
+    builder.add_conditional_edges("plan", route, {"search": "search", "give_up": "give_up"})
+    builder.add_conditional_edges("search", route,
+                                  {"search": "search", "screen": "screen", "give_up": "give_up"})
+    builder.add_conditional_edges("screen", route,
+                                  {"synthesize": "synthesize", "give_up": "give_up"})
+    builder.add_conditional_edges("synthesize", route, {"done": END, "give_up": "give_up"})
+    builder.add_edge("give_up", END)
+    return builder.compile(checkpointer=InMemorySaver())</code></pre>
+        <div class="cards-grid">
+          <div class="card card-orange">
+            <div class="card-header"><span class="icon">🔧</span> Three Things a Naive Graph Gets Wrong</div>
+            <div class="card-body">
+              <ul>
+                <li><strong>Every conditional edge maps <code class="inline-code">"give_up"</code>.</strong> If <code class="inline-code">route()</code> returns a key the mapping lacks, LangGraph raises — a <code class="inline-code">plan</code> edge that maps only <code class="inline-code">search</code> crashes the first time planning fails</li>
+                <li><strong><code class="inline-code">_guarded</code> wraps each node.</strong> An exception inside a node aborts <code class="inline-code">graph.invoke()</code>; the guard turns it into <code class="inline-code">state["errors"]</code> so the router can route to <code class="inline-code">give_up</code></li>
+                <li><strong><code class="inline-code">synthesize</code> routes conditionally</strong> to <code class="inline-code">done</code> or <code class="inline-code">give_up</code>, so a failed summary is reported, not swallowed</li>
+                <li>The file wraps <code class="inline-code">give_up</code> in a named function <code class="inline-code">_give_up</code>; the <code class="inline-code">lambda</code> here is only for brevity</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="slide practice-slide" id="slide-25">
+      <div class="slide-content">
+        <h2 class="slide-title">Step 7 — <strong>Run, Stream, Trace</strong> (<code class="inline-code">flow_graph.run</code>)</h2>
+        <p class="slide-subtitle">Watch each node's update as it happens, and keep a record of every one</p>
+        <pre class="code-block"><code class="language-python">graph = build_graph()
+
+def run(question, max_steps=12, deadline_s=120, trace_path=None) -&gt; Flow:
+    state = {...}                                   # same initial state as flow_plain
+    config = {
+        "configurable": {"thread_id": f"week9-{uuid4()}"},  # a fresh thread per run
+        "recursion_limit": max_steps + 2,           # LangGraph's own hard stop
+    }
+    for update in graph.stream(state, config=config, stream_mode="updates"):
+        for node_name, changes in update.items():   # one dict per finished node
+            for key, value in changes.items():
+                state[key] = [*state[key], *value] if key in {"hits", "errors"} else value
+            trace_transition(state["steps"], node_name, state, trace_path)
+    return state
+
+# Draw the flow from the code itself — no extra package needed:
+print(graph.get_graph().draw_mermaid())             # paste into mermaid.live or your slides</code></pre>
+        <div class="cards-grid">
+          <div class="card card-green">
+            <div class="card-header"><span class="icon">🎁</span> What the Framework Added</div>
+            <div class="card-body">
+              <ul>
+                <li><strong>Reducers</strong> — <code class="inline-code">hits</code> and <code class="inline-code">errors</code> append by declaration, not by your loop</li>
+                <li><strong>Streaming</strong> — <code class="inline-code">stream_mode="updates"</code> yields each node's changes: your progress bar and your trace</li>
+                <li><strong>A drawing of your own flow</strong> — <code class="inline-code">draw_mermaid()</code> is generated from the graph, so it cannot drift from the code</li>
+                <li><strong><code class="inline-code">recursion_limit</code></strong> — a second, framework-level step budget behind your own</li>
+              </ul>
+            </div>
+          </div>
+          <div class="card card-pink">
+            <div class="card-header"><span class="icon">⚠️</span> Two Gotchas</div>
+            <div class="card-body">
+              <ul>
+                <li><code class="inline-code">draw_ascii()</code> needs an extra package (<code class="inline-code">pip install grandalf</code>) — without it, it raises <code class="inline-code">ImportError</code>. Use <code class="inline-code">draw_mermaid()</code></li>
+                <li><code class="inline-code">InMemorySaver</code> lives only as long as the process, and every run gets a new <code class="inline-code">thread_id</code> — so a killed run <strong>cannot</strong> be resumed. Resuming needs <code class="inline-code">pip install langgraph-checkpoint-sqlite</code>, a <code class="inline-code">SqliteSaver</code>, and a fixed <code class="inline-code">thread_id</code> (Bonus)</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="slide practice-slide" id="slide-26">
+      <div class="slide-content">
+        <h2 class="slide-title">Step 8 — <strong>Run It and Read the Trace</strong></h2>
+        <p class="slide-subtitle">A real run on a three-paper Week 6 catalog with local <code class="inline-code">qwen3.5:0.8b</code> — your numbers will differ</p>
+        <pre class="code-block"><code class="language-text">$ cd practices
+$ python -m week9.run --mode plain --question "deep learning for automatic sleep stage scoring"
+
+Based on the provided research records, … addressed by SleePyCo (2024). This paper
+proposes a framework using feature pyramid and contrastive learning to score sleep
+stages from EEG data …  However, … HANARO (2023) … focuses on anomaly detection …
+and does not provide information relevant to sleep stage classification.
+
+Mode: plain | Queries: 5 | Hits: 15 | Kept: 2
+Trace: …\practices\week9\trace.jsonl</code></pre>
+        <pre class="code-block"><code class="language-text">week9/trace.jsonl  (one line per transition)
+{"step": 1, "node": "plan",       "kept": null, "hits": 0,  "errors": []}
+{"step": 2, "node": "search",     "kept": null, "hits": 3,  "errors": []}
+   … three more searches: hits 6, 9, 12 …
+{"step": 6, "node": "search",     "kept": null, "hits": 15, "errors": []}
+{"step": 7, "node": "screen",     "kept": 2,    "hits": 15, "errors": []}
+{"step": 8, "node": "synthesize", "kept": 2,    "hits": 15, "errors": []}</code></pre>
+        <div class="cards-grid">
+          <div class="card card-blue">
+            <div class="card-header"><span class="icon">🔎</span> What to Read in It</div>
+            <div class="card-body">
+              <ul>
+                <li><code class="inline-code">hits</code> grows 3 → 15 because five queries matched the same three papers — screen de-duplicates them back to 2</li>
+                <li>All searches finish within milliseconds; the two LLM nodes take the time (synthesis ≈ 20 s locally)</li>
+                <li>Run <code class="inline-code">--mode graph</code> with the same question: same counts, same trace shape — the logic lives in <code class="inline-code">nodes.py</code></li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="slide practice-slide" id="slide-27">
+      <div class="slide-content">
+        <h2 class="slide-title">Step 9 — <strong>Break Your Own Flow</strong></h2>
+        <p class="slide-subtitle">Every one of these was run while preparing this slide — predict the result first</p>
+        <table class="styled-table">
+          <thead>
+            <tr>
+              <th>Try</th>
+              <th>Command change</th>
+              <th>What actually happens</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Ask about something your catalog lacks</strong></td>
+              <td><code class="inline-code">--question "perovskite solar cell stability under humidity"</code></td>
+              <td>4 queries, 0 hits → screen keeps 0 → "No recent, relevant evidence…" · exit <strong>0</strong></td>
+            </tr>
+            <tr>
+              <td><strong>Starve the step budget</strong></td>
+              <td><code class="inline-code">--max-steps 3</code></td>
+              <td>plan + 2 searches → "step budget 3 exhausted" · exit <strong>1</strong></td>
+            </tr>
+            <tr>
+              <td><strong>Starve the clock</strong></td>
+              <td><code class="inline-code">--deadline 2</code></td>
+              <td>plan returns 5 queries but takes longer than 2 s → give_up before the first search · "deadline exceeded" · exit <strong>1</strong></td>
+            </tr>
+            <tr>
+              <td><strong>Break the model</strong></td>
+              <td><code class="inline-code">--model no-such-model</code></td>
+              <td>plan: "Error code: 404 … not found" → give_up · exit <strong>1</strong></td>
+            </tr>
+            <tr>
+              <td><strong>Remove the catalog</strong></td>
+              <td>rename <code class="inline-code">week6/papers.db</code></td>
+              <td>search: "Week 6 paper database not found" → give_up · exit <strong>1</strong></td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="cards-grid">
+          <div class="card card-pink">
+            <div class="card-header"><span class="icon">🕳️</span> The One the Guards Cannot Catch</div>
+            <div class="card-body">
+              <ul>
+                <li>The deadline is checked <strong>between</strong> nodes. A single LLM call that never ends is never interrupted</li>
+                <li>While preparing this slide it happened <strong>twice</strong> on local <code class="inline-code">qwen3.5:0.8b</code>: one <code class="inline-code">synthesize</code> call and one <code class="inline-code">plan</code> call each hung for minutes, until the shell timeout killed the run. The reruns finished in about a minute</li>
+                <li>Bonus fix: give <code class="inline-code">_chat()</code> a <code class="inline-code">max_tokens=</code> limit and the OpenAI client a <code class="inline-code">timeout=</code> — then a stuck call becomes an error the router can route</li>
               </ul>
             </div>
           </div>
@@ -1352,17 +1676,15 @@ print(graph.get_graph().draw_ascii())        # the flow, drawn from the code</co
             <div class="card-header"><span class="icon">📊</span> What to Record</div>
             <div class="card-body">
               <ul>
-                <li>For each failure: which node, which guard caught it, and what the trace file showed</li>
-                <li>Which failures did the <strong>plain</strong> version handle worse than the graph version? Which ones better?</li>
-                <li>Bring one trace excerpt to the discussion — it is the evidence for this week's forum question</li>
+                <li>For each row: which node failed, which guard caught it, what the trace's last line says, and the exit code</li>
+                <li>Run one row in both modes — does <code class="inline-code">graph</code> behave identically? Where would it differ if <code class="inline-code">_guarded</code> were removed?</li>
               </ul>
             </div>
           </div>
         </div>
-        <div class="highlight-quote">"You do not understand a flow until you have watched it fail in a way you predicted."</div>
       </div>
     </section>
-    <section class="slide" id="slide-23">
+    <section class="slide" id="slide-28">
       <div class="slide-content">
         <h2 class="slide-title">✅ <strong>Practice Checklist</strong></h2>
         <p class="slide-subtitle">Complete these tasks during the hands-on session</p>
@@ -1371,29 +1693,30 @@ print(graph.get_graph().draw_ascii())        # the flow, drawn from the code</co
             <div class="card-header"><span class="icon">📋</span> Checklist</div>
             <div class="card-body">
               <ul>
-                <li>[ ] Write the decomposition table for <strong>your own</strong> research task before touching code: step, input, output, acceptance criterion</li>
-                <li>[ ] Implement the four nodes and run <code class="inline-code">flow_plain.py</code> end to end</li>
-                <li>[ ] Unit-test <code class="inline-code">route()</code> on hand-written states — no API key required</li>
-                <li>[ ] Confirm the step budget, the deadline, and the give-up path each actually trigger</li>
-                <li>[ ] Port the same flow to <code class="inline-code">flow_graph.py</code> and diff the behaviour</li>
-                <li>[ ] Print <code class="inline-code">draw_ascii()</code> and check the picture matches the flow you intended</li>
-                <li>[ ] Induce at least <strong>three</strong> of the five failures and record what happened</li>
-                <li>[ ] (Bonus) Add a validation gate after <code class="inline-code">plan</code>: reject duplicate or over-long queries and retry once</li>
-                <li>[ ] (Bonus) Add an approval node before <code class="inline-code">synthesize</code> and resume the run after approving</li>
-                <li>[ ] (Bonus) Parallelize <code class="inline-code">search</code> across queries and measure the latency difference</li>
+                <li>[ ] Write the decomposition table for <strong>your own</strong> research task first: step, input, output, acceptance criterion</li>
+                <li>[ ] Confirm <code class="inline-code">practices/week6/papers.db</code> exists (run the Week 6 app once) and contains <strong>your</strong> papers</li>
+                <li>[ ] <code class="inline-code">pip install -r week9/requirements.txt</code>, then <code class="inline-code">python -m week9.run --mode plain</code> with a question your catalog can answer</li>
+                <li>[ ] Open <code class="inline-code">trace.jsonl</code> and explain every line: why does <code class="inline-code">hits</code> grow, why does <code class="inline-code">kept</code> shrink?</li>
+                <li>[ ] Unit-test <code class="inline-code">route()</code> on hand-written states — no API key, no database</li>
+                <li>[ ] Run the same question with <code class="inline-code">--mode graph</code> and compare the output and the trace</li>
+                <li>[ ] Print <code class="inline-code">graph.get_graph().draw_mermaid()</code> and check the picture matches the flow you intended</li>
+                <li>[ ] Run at least <strong>three</strong> rows of the Break-It table and record node, guard, last trace line, exit code</li>
+                <li>[ ] Tighten or loosen one screening criterion (year, relevance threshold) and explain what changed in <code class="inline-code">kept</code></li>
+                <li>[ ] (Bonus) Add <code class="inline-code">max_tokens</code> and a client <code class="inline-code">timeout</code> to <code class="inline-code">_chat()</code> so a stuck LLM call becomes a routed error</li>
+                <li>[ ] (Bonus) Add a human approval node before <code class="inline-code">synthesize</code>, and resume the run after approving (<code class="inline-code">SqliteSaver</code> + fixed <code class="inline-code">thread_id</code>)</li>
               </ul>
             </div>
           </div>
         </div>
       </div>
     </section>
-    <section class="slide title-slide" id="slide-24">
+    <section class="slide title-slide" id="slide-29">
       <div class="slide-content">
         <h1 class="slide-title">Part 3: <strong>Discussion</strong></h1>
         <p class="slide-subtitle">Week 7 Review (Authorship & Accountability) · Ambiguity vs. Clarity</p>
       </div>
     </section>
-    <section class="slide" id="slide-25">
+    <section class="slide" id="slide-30">
       <div class="slide-content">
         <h2 class="slide-title">Week 7 Review — <strong>Who Is Responsible for a Flawed AI Hypothesis?</strong></h2>
         <p class="slide-subtitle">Authorship & Ethics — three AI agents answered, and all three blamed the human</p>
@@ -1431,7 +1754,7 @@ print(graph.get_graph().draw_ascii())        # the flow, drawn from the code</co
         </div>
       </div>
     </section>
-    <section class="slide" id="slide-26">
+    <section class="slide" id="slide-31">
       <div class="slide-content">
         <h2 class="slide-title">How Did You Vote?</h2>
         <p class="slide-subtitle">8 responses — and Iron Man, a lone voice in Week 2, became the most-cited agent</p>
@@ -1463,7 +1786,7 @@ print(graph.get_graph().draw_ascii())        # the flow, drawn from the code</co
         </div>
       </div>
     </section>
-    <section class="slide" id="slide-27">
+    <section class="slide" id="slide-32">
       <div class="slide-content">
         <h2 class="slide-title">Theme 1 — <strong>"Who" Is Settled. The Question Is "Where".</strong></h2>
         <p class="slide-subtitle">Unanimous on accountability — and that unanimity changed the question</p>
@@ -1492,7 +1815,7 @@ print(graph.get_graph().draw_ascii())        # the flow, drawn from the code</co
         <div class="highlight-quote">"Move fast on drafting, stop at the point where a mistake becomes expensive. That's where the human signs their name." — Khine Wai Zin</div>
       </div>
     </section>
-    <section class="slide" id="slide-28">
+    <section class="slide" id="slide-33">
       <div class="slide-content">
         <h2 class="slide-title">Theme 2 — <strong>Build the Brake Into the Tool</strong></h2>
         <p class="slide-subtitle">Three of you answered an ethics question with an architecture — and pointed at your midterm</p>
@@ -1531,7 +1854,7 @@ print(graph.get_graph().draw_ascii())        # the flow, drawn from the code</co
         <div class="highlight-quote">"Two of these three are describing today's lecture: a human node placed before the irreversible step. They built it before we named it."</div>
       </div>
     </section>
-    <section class="slide" id="slide-29">
+    <section class="slide" id="slide-34">
       <div class="slide-content">
         <h2 class="slide-title">Debate Point — <strong>Is a Flawed Hypothesis a Bug, or a Failure to Understand?</strong></h2>
         <p class="slide-subtitle">Minh and Seongsu agree on who is responsible — and disagree on what responsibility <em>is</em></p>
@@ -1570,7 +1893,7 @@ print(graph.get_graph().draw_ascii())        # the flow, drawn from the code</co
         <div class="highlight-quote">"Those who accept AI's plausible-sounding hypotheses without question are living in an illusion, settling for results that anyone could produce." — Seongsu</div>
       </div>
     </section>
-    <section class="slide" id="slide-30">
+    <section class="slide" id="slide-35">
       <div class="slide-content">
         <h2 class="slide-title">Theme 3 — <strong>Verify What Is Expensive</strong> — and Let the Machine Check You Too</h2>
         <p class="slide-subtitle">Firman pushed back on Hulk from both sides</p>
@@ -1608,7 +1931,7 @@ print(graph.get_graph().draw_ascii())        # the flow, drawn from the code</co
         </div>
       </div>
     </section>
-    <section class="slide" id="slide-31">
+    <section class="slide" id="slide-36">
       <div class="slide-content">
         <h2 class="slide-title">🗣️ <strong>Live Discussion</strong> — Where Does Your Name Go?</h2>
         <p class="slide-subtitle">10 minutes — apply Khine's rule to your own midterm project</p>
@@ -1628,7 +1951,7 @@ print(graph.get_graph().draw_ascii())        # the flow, drawn from the code</co
         </div>
       </div>
     </section>
-    <section class="slide" id="slide-32">
+    <section class="slide" id="slide-37">
       <div class="slide-content">
         <h2 class="slide-title">How This Connects to <strong>Today's Practice</strong></h2>
         <p class="slide-subtitle">A flow makes accountability MECHANICAL, not just philosophical</p>
@@ -1666,7 +1989,7 @@ print(graph.get_graph().draw_ascii())        # the flow, drawn from the code</co
         </div>
       </div>
     </section>
-    <section class="slide" id="slide-33">
+    <section class="slide" id="slide-38">
       <div class="slide-content">
         <h2 class="slide-title">Activity — <strong>The Vagueness Audit</strong> (in pairs, 10 min)</h2>
         <p class="slide-subtitle">Find out whose instruction is actually the bug</p>
@@ -1705,7 +2028,7 @@ print(graph.get_graph().draw_ascii())        # the flow, drawn from the code</co
         </div>
       </div>
     </section>
-    <section class="slide" id="slide-34">
+    <section class="slide" id="slide-39">
       <div class="slide-content">
         <h2 class="slide-title">🗣️ <strong>Week 9 Discussion Questions</strong> (UST LMS)</h2>
         <div class="highlight-quote">Visit: <strong>UST LMS → Class → Discussion</strong></div>
@@ -1715,7 +2038,7 @@ print(graph.get_graph().draw_ascii())        # the flow, drawn from the code</co
         <p class="slide-text">4. <strong>Where does your name go?</strong> Post the flow you drew in class with the human node marked (Khine's rule: "stop at the point where a mistake becomes expensive"). Then answer Firman's twist: is there a step where an AI check would catch <strong>your</strong> mistakes better than you catch its?</p>
       </div>
     </section>
-    <section class="slide" id="slide-35">
+    <section class="slide" id="slide-40">
       <div class="slide-content">
         <h2 class="slide-title">Want to Learn More?</h2>
         <p class="slide-text">Workflow Design</p>
@@ -1733,7 +2056,7 @@ print(graph.get_graph().draw_ascii())        # the flow, drawn from the code</co
         <a href="https://anthropic.skilljar.com/introduction-to-agent-skills" target="_blank" class="reference-link">🎓 Introduction to Agent Skills</a>
       </div>
     </section>
-    <section class="slide" id="slide-36">
+    <section class="slide" id="slide-41">
       <div class="slide-content">
         <h2 class="slide-title">Wrap-Up of <strong>Week 9</strong></h2>
         <div class="cards-grid">
@@ -1749,7 +2072,7 @@ print(graph.get_graph().draw_ascii())        # the flow, drawn from the code</co
             <div class="card-header"><span class="icon">💻</span> Practice</div>
             <div class="card-body">
               <ul>
-                <li>Built the same literature-triage flow twice — plain Python and <strong>LangGraph</strong> — then broke it on purpose and watched each guard fire</li>
+                <li>Built the same literature-triage flow over your <strong>Week 6 paper catalog</strong> twice — plain Python and <strong>LangGraph</strong> — unit-tested the router, read the trace, then broke it five ways and watched each guard fire (and found the one no guard catches)</li>
               </ul>
             </div>
           </div>
@@ -1779,7 +2102,7 @@ print(graph.get_graph().draw_ascii())        # the flow, drawn from the code</co
       <div class="nav-controls">
         <button class="btn-nav" id="prevBtn" title="Previous Slide">◀</button>
         <div class="page-input-wrapper">
-          <input type="text" id="pageInput" class="page-input" value="1"> / <span id="totalPages">36</span>
+          <input type="text" id="pageInput" class="page-input" value="1"> / <span id="totalPages">41</span>
         </div>
         <button class="btn-nav" id="nextBtn" title="Next Slide">▶</button>
       </div>
@@ -1787,7 +2110,7 @@ print(graph.get_graph().draw_ascii())        # the flow, drawn from the code</co
         <a class="nav-link" onclick="goToSlide(1)">Intro</a>
         <a class="nav-link" onclick="goToSlide(3)">Lecture</a>
         <a class="nav-link" onclick="goToSlide(15)">Practice</a>
-        <a class="nav-link" onclick="goToSlide(24)">Discussion</a>
+        <a class="nav-link" onclick="goToSlide(29)">Discussion</a>
       </div>
     </div>
   </nav>
@@ -1795,7 +2118,7 @@ print(graph.get_graph().draw_ascii())        # the flow, drawn from the code</co
   <script>
     const pres = document.getElementById('presentation');
     const pageInput = document.getElementById('pageInput');
-    const totalSlides = 36;
+    const totalSlides = 41;
     let currentSlide = 1;
 
     // Modal logic

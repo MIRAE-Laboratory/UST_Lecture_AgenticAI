@@ -166,7 +166,7 @@ graph LR
   - Scores tend to converge to the model's natural ceiling
 
 - card(blue, 💡): Connection to Today's Discussion
-  - This is the same echo chamber Yadanar warned about: "1,000 AI agents trained on overlapping data reinforce the same mistake"
+  - This is the Week 10 echo chamber problem: 1,000 agents trained on overlapping data reinforce the same mistake
   - Self-reflection by the same model = a one-model echo chamber
 
 =====
@@ -183,7 +183,7 @@ graph LR
 - card(green, ✅): Why It Works
   - Two models rarely share the same blind spots
   - Critic model brings independent perspective
-  - This is Huy's "epistemically diverse" principle, in code
+  - This is Rustam's independence condition, in code
 
 - card(orange, ⚖️): Tradeoffs
   - More expensive (two model calls per iteration)
@@ -476,94 +476,41 @@ if st.button("🪞 Run Reflexion Loop"):
 ## Slide: Week 10 Discussion Recap
 - type: cards
 - title: Week 10 — **The Consensus Dilemma**
-- subtitle: 8 responses analyzed — Hulk wins again, but the framing varies
+- subtitle: 6 responses — nobody voted for volume alone
 
-- card(green, 📊): The Vote Distribution
-  - **Hulk only (3)**: Waad, Yadanar — **2 votes**
-  - **Iron Man only (1)**: Rupam, Manuella — **2 votes**
-  - **Captain America + Hulk (2,3)**: Minh, Margareth — **2 votes**
-  - **Iron Man + Hulk (1,3)**: Irfan — **1 vote**
-  - **All three (1,2,3)**: Huy — **1 vote**
+- card(green, 📊): The Vote
+  - **Hulk — verify first (3)**: Batool, Young Gyu, Hoseop
+  - **Iron Man + Hulk — scale + verify (1,3)**: Rustam, Firman
+  - **Iron Man — direct the swarm (1)**: Seong su
 
-- card(blue, 🤝): The Coalition
-  - 6/8 students explicitly include Hulk's verification stance
-  - The "10 experts > 1,000 agents" intuition holds
-  - Even Iron Man supporters (Manuella, Rupam) acknowledge human oversight needed
+- card(blue, 🤝): Where Everyone Converged
+  - **AI computes, humans verify and decide**
+  - Not a compromise — the question itself was a false dichotomy
 
-- card(red, 🔥): Three New Conceptual Frames
-  - **Yadanar/Margareth**: the echo chamber problem (homogeneous models)
-  - **Huy**: persuasive ≠ reliably correct
-  - **Minh**: AI as interpolation within a "Knowledge Seed", not autonomous discovery
+- card(red, 🔥): Three Insights Worth Keeping
+  - Consensus ≠ correctness
+  - Independence is what makes agreement count
+  - The real winner: the expert who **directs** the swarm
 
 =====
 
-## Slide: Theme 1
+## Slide: Three Takeaways
 - type: cards
-- title: Theme 1 — **The Echo Chamber Problem**
-- subtitle: Why volume of AI agents doesn't equal reliability
+- title: Three Takeaways from **Your Responses**
 
-- card(blue, 🔁): Yadanar's Argument
-  - "If those agents are similar in design or trained on overlapping data, they can reinforce the same mistake"
-  - Medical diagnosis: many models agree, but a human catches what's unusual
-  - Consensus from homogeneous sources = **misleading** consensus
+- card(blue, 🔁): Consensus ≠ Correctness — Batool, Young Gyu
+  - 1,000 agents trained on the same data = **one error with 1,000 voices**
+  - "The quality of evidence matters more than the number who agree"
 
-- card(orange, 📐): Margareth's Refinement
-  - "If the 1,000 AI agents are based on similar models, they may also reinforce the same patterns"
-  - Distinguishes **persuasive** (accessible, interactive) from **trustworthy** (verified)
-  - AI feels persuasive in interaction but not in correctness
+- card(orange, 🧪): Independence Makes Agreement Count — Rustam
+  - AI consensus is evidence **only if** reasoning paths and sources are independent and verifiable
+  - The same principle as replication in science
 
-- card(green, 💡): Hulk's Original Frame
-  - "Network a thousand unchecked models together → exponentially amplify a single hallucination"
-  - This is mathematically the same as Yadanar's biological intuition
-  - The echo chamber is a structural property, not a bug
+- card(purple, 🚀): The Director Beats Both Sides — Seong su, Firman
+  - You don't land a rocket with 10 debaters or a blind swarm
+  - The winner is the human who **architects, orchestrates, and validates** 1,000 agents
 
-- highlight-quote: "Volume of agreement ≠ correctness when the agents share blind spots." — synthesis
-
-=====
-
-## Slide: Theme 2
-- type: cards
-- title: Theme 2 — **Huy's Sharpest Cut: Persuasive ≠ Correct**
-- subtitle: The deepest critique of the question itself
-
-- card(purple, 💎): Reframing the Question
-  - "The question asks which is more persuasive, but the more important question is which is more reliably correct"
-  - Persuasiveness can be a **danger signal** when it diverges from correctness
-  - Confident AI consensus is the most persuasive AND most dangerous form
-
-- card(red, ⚠️): The Asymmetric Risk
-  - "10 epistemically diverse human experts > 1,000 homogeneous AI agents for novel problem framing"
-  - Disagreement among experts is **informative** (signal)
-  - Consensus among AI agents can be a **correlated illusion** (noise)
-
-- card(blue, 🎯): The Director's Skill
-  - Know which category your problem falls into:
-    - High-volume, well-specified, measurable → AI agents at scale
-    - Architectural, novel, ambiguous → diverse human experts
-  - Resist the persuasive force of confident AI output when you're in category 2
-
-- highlight-quote: "Scale amplifies both insight and error. The irreplaceable skill is knowing which one you're looking at." — Huy
-
-=====
-
-## Slide: Theme 3
-- type: cards
-- title: Theme 3 — **Minh's Frame: Interpolation vs Discovery**
-
-- card(blue, 🌱): The Knowledge Seed
-  - "AI is currently confined to the boundaries of the 'Knowledge Seed' provided by human experts"
-  - It rearranges and optimizes within a known space
-  - Human experts provide the ground truth that anchors AI
-
-- card(orange, 🚀): First Principles vs Interpolation
-  - AI = engine of interpolation (very good at it)
-  - Human = capable of First Principles intuition (rare but irreplaceable)
-  - "True discovery requires the ability to step outside the existing dataset"
-
-- card(green, 🔗): Connection to Today
-  - Self-reflection works WITHIN the model's existing knowledge
-  - It cannot generate insights the model doesn't already implicitly contain
-  - This is why cross-model critique helps — it imports knowledge from a different "seed"
+- highlight-quote: "The value of AI lies not in the number of agents, but in how effectively human expertise is integrated into the process." — Seong su
 
 =====
 
@@ -575,16 +522,16 @@ if st.button("🪞 Run Reflexion Loop"):
 - card(red, ⚠️): Same-Model Critique = One-Model Echo Chamber
   - When Model A critiques Model A's output, it shares Model A's blind spots
   - You get specific feedback, but not on the issues that ALSO escape the critique
-  - This is Yadanar's 1,000-agent problem at N=1
+  - This is Young Gyu's amplification problem at N=1
 
 - card(green, 🔀): Cross-Model Critique = Importing Diversity
   - Use a DIFFERENT model as critic
   - It brings different blind spots — and so different insights
-  - This is Huy's "epistemically diverse" principle, applied in code
+  - This is Rustam's independence condition, applied in code
   - Even one different model > N copies of the same model
 
 - card(blue, 🎯): The Practice You Just Did
-  - Stage 2 (same-model critique) → Yadanar's worst case
+  - Stage 2 (same-model critique) → the echo chamber's worst case
   - Stage 3 (cross-model critique) → the fix
   - Read the critiques side by side — was the cross-model one different in a useful way?
 
@@ -617,8 +564,8 @@ if st.button("🪞 Run Reflexion Loop"):
 
 > Visit: **UST LMS → Class → Discussion**
 
-1. In today's practice, did **cross-model critique** actually find issues that **same-model critique** missed? Share one specific example. Connect to Yadanar's "echo chamber" argument from Week 10.
-2. Huy distinguished "persuasive" from "reliably correct." When you read a long, fluent self-critique from an LLM, **does its eloquence make you trust it more — even when you can't verify the claims?** What guards against this?
+1. In today's practice, did **cross-model critique** actually find issues that **same-model critique** missed? Share one specific example. Connect to the "echo chamber" argument (Batool, Young Gyu) from Week 10.
+2. Young Gyu noted we trust conclusions more once a human expert has verified them. When you read a long, fluent self-critique from an LLM, **does its eloquence make you trust it more — even when you can't verify the claims?** What guards against this?
 
 =====
 
@@ -654,6 +601,6 @@ Anthropic Free Online Courses
   - Extended `evaluator.py` with `self_critique`, `self_revise`, `reflexion_loop`; added a Reflexion UI section to `app.py` that shows critiques alongside scores; experimented with cross-model critique
 
 - card(orange, 🗣️): Discussion
-  - Week 10 review (8 responses): echo chamber problem (Yadanar, Margareth), persuasive ≠ correct (Huy), interpolation vs discovery (Minh); same-model self-reflection has the SAME echo chamber risk → cross-model critique imports diversity
+  - Week 10 review (6 responses): consensus ≠ correctness (Batool, Young Gyu), independence as the condition for AI consensus (Rustam), the director reframe (Seong su, Firman); same-model self-reflection has the SAME echo chamber risk → cross-model critique imports diversity
 
 **Next week:** Where the agent's knowledge comes from — **memory and RAG**: embeddings, vector search, and remembering across sessions.
