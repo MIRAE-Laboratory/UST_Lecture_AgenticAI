@@ -538,7 +538,7 @@
             <div class="card-header"><span class="icon">💻</span> 2. Practice</div>
             <div class="card-body">
               <ul>
-                <li>Build a vector memory from your paper PDFs (extends Week 6 pipeline)</li>
+                <li>Build a vector memory over bundled sample papers — fully standalone</li>
                 <li>Ask a question → see the top N most relevant chunks with similarity scores</li>
               </ul>
             </div>
@@ -959,7 +959,7 @@
             <div class="card-header"><span class="icon">🎯</span> The Goal</div>
             <div class="card-body">
               <ul>
-                <li>Take the <strong>MD files extracted in Week 6</strong> (paper PDFs → Markdown)</li>
+                <li>Take the <strong>sample papers in <code class="inline-code">docs/</code></strong> (3 Markdown papers are bundled)</li>
                 <li>Chunk them, embed each chunk, store in an in-memory vector DB</li>
                 <li>User asks a question → app shows <strong>top N chunks</strong> with similarity scores</li>
                 <li>Optional: pass top chunks to LLM for a synthesized answer</li>
@@ -967,12 +967,12 @@
             </div>
           </div>
           <div class="card card-green">
-            <div class="card-header"><span class="icon">📁</span> New File</div>
+            <div class="card-header"><span class="icon">📁</span> Standalone Project — <code class="inline-code">practices/week12/</code></div>
             <div class="card-body">
               <ul>
+                <li><code class="inline-code">docs/</code> — 3 sample papers (add your own <code class="inline-code">.md</code> files, or upload in the app)</li>
                 <li><code class="inline-code">memory.py</code> — chunking, embedding, vector store, search</li>
-                <li><code class="inline-code">app.py</code> — append a new section "🧠 Paper Memory"</li>
-                <li>Reuses MD files in <code class="inline-code">md_output/</code> from Week 6</li>
+                <li><code class="inline-code">app.py</code> — a complete Streamlit app (no code from earlier weeks needed)</li>
               </ul>
             </div>
           </div>
@@ -994,6 +994,7 @@
         <h2 class="slide-title">Step 1 — <strong>Chunking</strong> (<code class="inline-code">memory.py</code>)</h2>
         <p class="slide-subtitle">Split long Markdown files into searchable pieces</p>
         <pre class="code-block"><code class="language-python"># memory.py
+import os                    # used by os.getenv in Step 2
 from pathlib import Path
 
 CHUNK_SIZE = 800       # characters per chunk
@@ -1022,7 +1023,7 @@ def chunk_text(text, size=CHUNK_SIZE, overlap=CHUNK_OVERLAP):
             <div class="card-header"><span class="icon">💡</span> Why Strip Frontmatter?</div>
             <div class="card-body">
               <ul>
-                <li>Week 6 MD files start with YAML metadata between <code class="inline-code">---</code> markers</li>
+                <li>The sample papers (like most converted PDFs) start with YAML metadata between <code class="inline-code">---</code> markers</li>
                 <li>If we don't strip it, <strong>chunk 0 of every paper is metadata</strong> — pollutes search</li>
                 <li>We chunk only the BODY for semantic search</li>
               </ul>
@@ -1077,11 +1078,67 @@ def embed_batch(client, texts, model=EMBEDDING_MODEL):
     </section>
     <section class="slide practice-slide" id="slide-18">
       <div class="slide-content">
+        <h2 class="slide-title">Step 2½ — <strong>Create <code class="inline-code">app.py</code> (v1): the Playground</strong></h2>
+        <p class="slide-subtitle">A runnable mini app: paste a paragraph → chunks → vectors</p>
+        <pre class="code-block"><code class="language-python"># app.py (v1) — create the file now.  Run:  streamlit run app.py
+import os
+import streamlit as st
+from dotenv import load_dotenv
+from google import genai
+from memory import chunk_text, embed_batch
+
+load_dotenv()
+client = genai.Client(api_key=os.environ.get("GOOGLE_API_KEY"))
+model = os.environ.get("LLM_MODEL", "gemini-3.1-flash-lite")
+
+st.title("🧠 Paper Memory (Vector Search)")
+
+st.subheader("✂️ Try It First: Chunk & Embed a Paragraph")
+demo_text = st.text_area("Paste a paragraph", height=120,
+                         placeholder="Paste a few sentences from any paper or article…")
+col1, col2 = st.columns(2)
+demo_size = col1.slider("Chunk size (chars)", 50, 400, 150, step=10)
+demo_overlap = col2.slider("Overlap (chars)", 0, 100, 30, step=10)
+
+if st.button("✂️ Chunk & Embed", disabled=not demo_text.strip()):
+    chunks = chunk_text(demo_text.strip(), size=demo_size, overlap=demo_overlap)
+    st.write(f"→ **{len(chunks)} chunks** (size {demo_size}, overlap {demo_overlap})")
+    with st.spinner("Embedding…"):
+        vectors = embed_batch(client, chunks)
+    for i, (ch, vec) in enumerate(zip(chunks, vectors)):
+        with st.expander(f"chunk {i} — {len(ch)} chars → {len(vec)}-dim vector",
+                         expanded=(i == 0)):
+            st.markdown("**① Chunk text:**")
+            st.text(ch)
+            st.markdown(f"**② Embedding vector** (first 8 of {len(vec)} numbers):")
+            st.code("[" + ", ".join(f"{v:+.4f}" for v in vec[:8]) + ", …]")
+            st.markdown("**③ First 40 dimensions, visualized:**")
+            st.bar_chart(vec[:40])
+
+st.divider()</code></pre>
+        <div class="cards-grid">
+          <div class="card card-yellow">
+            <div class="card-header"><span class="icon">💡</span> Why a Playground?</div>
+            <div class="card-body">
+              <ul>
+                <li>The vector store is invisible — this makes the <strong>text → chunk → vector</strong> pipeline tangible on text YOU typed</li>
+                <li>Play with the sliders: small chunk size on a short paragraph shows the <strong>overlap</strong> clearly</li>
+                <li>Same <code class="inline-code">chunk_text</code> and <code class="inline-code">embed_batch</code> functions as the real pipeline — no demo-only code</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="slide practice-slide" id="slide-19">
+      <div class="slide-content">
         <h2 class="slide-title">Step 3 — <strong>Build the Vector Store</strong> (<code class="inline-code">memory.py</code>)</h2>
         <p class="slide-subtitle">Process all MD files into searchable chunks</p>
         <pre class="code-block"><code class="language-python">import time
 
-def build_vector_store(client, md_dir="md_output",
+DOCS_DIR = "docs"   # bundled sample papers; drop your own .md files here too
+
+def build_vector_store(client, md_dir=DOCS_DIR,
                        batch_size=20, on_progress=None):
     """Read all MD files, chunk them, embed in batches.
 
@@ -1096,6 +1153,8 @@ def build_vector_store(client, md_dir="md_output",
             chunks_meta.append({
                 "text": ch, "source": md_file.name, "chunk_idx": i,
             })
+    if not chunks_meta:
+        raise FileNotFoundError(f"No .md files found in '{md_dir}/'")
 
     # 2) Embed in batches — much faster + dodges per-minute rate limits
     store = []
@@ -1116,19 +1175,20 @@ def build_vector_store(client, md_dir="md_output",
     return store</code></pre>
         <div class="cards-grid">
           <div class="card card-yellow">
-            <div class="card-header"><span class="icon">💡</span> Three Improvements over a Naive Loop</div>
+            <div class="card-header"><span class="icon">💡</span> Four Improvements over a Naive Loop</div>
             <div class="card-body">
               <ul>
                 <li><strong>Strip frontmatter</strong> — chunk only body text, not YAML metadata</li>
                 <li><strong>Batch embedding</strong> — typically 10-20x faster than per-chunk calls</li>
                 <li><strong>Progress callback + retry</strong> — UI can show a progress bar, recovers from transient errors</li>
+                <li><strong>Fail loudly</strong> — an empty <code class="inline-code">docs/</code> raises an error instead of silently building a 0-chunk store</li>
               </ul>
             </div>
           </div>
         </div>
       </div>
     </section>
-    <section class="slide practice-slide" id="slide-19">
+    <section class="slide practice-slide" id="slide-20">
       <div class="slide-content">
         <h2 class="slide-title">Step 4 — <strong>Similarity Search</strong> (<code class="inline-code">memory.py</code>)</h2>
         <p class="slide-subtitle">Cosine similarity, top-N results</p>
@@ -1137,9 +1197,13 @@ def build_vector_store(client, md_dir="md_output",
     return float(np.dot(a, b) / (np.linalg.norm(a) * np.linalg.norm(b)))
 
 
-def search(client, query, store, top_k=5):
-    """Return top_k chunks most similar to query, sorted by similarity."""
-    query_vec = embed_text(client, query)
+def search(client, query, store, top_k=5, query_vec=None):
+    """Return top_k chunks most similar to query, sorted by similarity.
+
+    Pass a precomputed query_vec to reuse it (e.g., for visualization).
+    """
+    if query_vec is None:
+        query_vec = embed_text(client, query)
     scored = []
     for item in store:
         sim = cosine_sim(query_vec, item["embedding"])
@@ -1160,74 +1224,113 @@ def search(client, query, store, top_k=5):
         </div>
       </div>
     </section>
-    <section class="slide practice-slide" id="slide-20">
+    <section class="slide practice-slide" id="slide-21">
       <div class="slide-content">
-        <h2 class="slide-title">Step 5 — <strong>Streamlit UI</strong> (append to <code class="inline-code">app.py</code>)</h2>
+        <h2 class="slide-title">Step 5 — <strong>Extend <code class="inline-code">app.py</code> (v2)</strong>: Corpus, Build, Search</h2>
         <p class="slide-subtitle">Build store once, query many times</p>
-        <pre class="code-block"><code class="language-python"># === Top of app.py (same setup as Week 10) ===
-import os
-from dotenv import load_dotenv
-from google import genai
+        <pre class="code-block"><code class="language-python"># app.py (v2) — extend the file you created in Step 2½.
+# 1) Grow the imports at the top to:
+from pathlib import Path
+import pandas as pd
+from memory import (DOCS_DIR, build_vector_store, search,
+                    embed_text, embed_batch, chunk_text)
 
-load_dotenv()
-client = genai.Client(api_key=os.environ.get("GOOGLE_API_KEY"))
-model = os.environ.get("LLM_MODEL", "gemini-3.1-flash-lite")
+# 2) Append everything below AFTER the playground's st.divider()
 
-import streamlit as st
-from memory import build_vector_store, search   # NEW for Week 12
+# Corpus: bundled samples in docs/ + optional uploads
+# Anchor to this file's folder — works no matter where streamlit is launched from
+docs_dir = Path(__file__).parent / DOCS_DIR
+docs_dir.mkdir(exist_ok=True)
+uploaded = st.file_uploader("Add your own papers (.md / .txt)",
+                            type=["md", "txt"], accept_multiple_files=True)
+for f in uploaded or []:
+    (docs_dir / f.name).write_bytes(f.getvalue())
 
-# === Append at the bottom of app.py ===
-st.divider()
-st.header("🧠 Paper Memory (Vector Search)")
+md_files = sorted(docs_dir.glob("*.md"))
+if md_files:
+    st.write(f"📁 **{len(md_files)} documents**: " + ", ".join(f.name for f in md_files))
+else:
+    st.warning(f"`{DOCS_DIR}/` is empty — restore the samples or upload your own.")
 
 if "vector_store" not in st.session_state:
     st.session_state.vector_store = None
 
-if st.button("🔨 Build / Rebuild Vector Store"):
+if st.button("🔨 Build / Rebuild Vector Store", disabled=not md_files):
     bar = st.progress(0.0)
     status = st.empty()
     def cb(frac, msg):
         bar.progress(frac)
         status.text(msg)
-    st.session_state.vector_store = build_vector_store(client, on_progress=cb)
+    st.session_state.vector_store = build_vector_store(client, md_dir=docs_dir,
+                                                       on_progress=cb)
     status.text(f"✅ Built store with {len(st.session_state.vector_store)} chunks")
 
+# Results: samples of embedded chunks — see text → chunk → vector at a glance
+if st.session_state.vector_store:
+    st.subheader("🔬 Results: Samples of Embedded Chunks")
+    st.caption("Original text → chunk (800 chars, 100 overlap) → embedding vector")
+    for item in st.session_state.vector_store[:3]:
+        vec = item["embedding"]
+        with st.expander(
+            f"{item['source']} — chunk {item['chunk_idx']} "
+            f"({len(item['text'])} chars → {len(vec)}-dim vector)"
+        ):
+            st.markdown("**① Chunk text** (what got embedded):")
+            st.text(item["text"][:400] + ("…" if len(item["text"]) &gt; 400 else ""))
+            st.markdown(f"**② Embedding vector** (first 8 of {len(vec)} numbers):")
+            st.code("[" + ", ".join(f"{v:+.4f}" for v in vec[:8]) + ", …]")
+            st.markdown("**③ First 40 dimensions, visualized:**")
+            st.bar_chart(vec[:40])
+
 query = st.text_input(
-    "Ask about your papers",
-    placeholder="e.g., How does deep learning predict material properties?",
+    "Ask about the papers",
+    placeholder="e.g., How do CNNs classify weld flaws in ultrasonic testing?",
 )
 top_k = st.slider("How many results", 1, 10, 5)
 
 if st.button("🔍 Search", disabled=not (query and st.session_state.vector_store)):
     with st.spinner("Searching..."):
-        results = search(client, query, st.session_state.vector_store, top_k=top_k)
+        query_vec = embed_text(client, query)   # embed once, reuse for viz
+        results = search(client, query, st.session_state.vector_store,
+                         top_k=top_k, query_vec=query_vec)
 
     for i, r in enumerate(results, 1):
         with st.expander(
             f"#{i} — similarity {r['similarity']:.2%} — "
             f"{r['source']} (chunk {r['chunk_idx']})"
         ):
-            st.write(r["text"])</code></pre>
+            st.write(r["text"])
+            st.markdown(
+                f"**Query vector vs chunk vector** (first 40 of {len(query_vec)} dims "
+                "— the more the two lines move together, the higher the cosine similarity):"
+            )
+            st.line_chart(pd.DataFrame({
+                "query": query_vec[:40],
+                "chunk": r["embedding"][:40],
+            }))</code></pre>
         <div class="cards-grid">
           <div class="card card-yellow">
-            <div class="card-header"><span class="icon">💡</span> Two Important Details</div>
+            <div class="card-header"><span class="icon">💡</span> Four Important Details</div>
             <div class="card-body">
               <ul>
-                <li><strong><code class="inline-code">client</code> setup</strong> — same <code class="inline-code">genai.Client(...)</code> as Week 10; reuse the same <code class="inline-code">.env</code></li>
+                <li><strong>Visible corpus</strong> — the app lists exactly which files will be embedded; the Build button is disabled when <code class="inline-code">docs/</code> is empty (no silent empty store)</li>
+                <li><strong>Uploader</strong> — students can add their own <code class="inline-code">.md</code>/<code class="inline-code">.txt</code> papers without touching the file system</li>
                 <li><strong>Progress callback</strong> — wires <code class="inline-code">build_vector_store(on_progress=cb)</code> to <code class="inline-code">st.progress()</code> so the user sees embedding progress (not a frozen screen)</li>
+                <li><strong>Embedded-chunk samples</strong> — after Build, the first 3 chunks are shown with their text and vector (first 8 numbers + a 40-dim bar chart); chunks 0–2 are adjacent, so you can SEE the 100-char overlap</li>
               </ul>
             </div>
           </div>
         </div>
       </div>
     </section>
-    <section class="slide practice-slide" id="slide-21">
+    <section class="slide practice-slide" id="slide-22">
       <div class="slide-content">
         <h2 class="slide-title">Step 6 (Bonus) — <strong>Generate an Answer with Retrieved Context</strong></h2>
         <p class="slide-subtitle">Full RAG — search results feed into LLM</p>
         <pre class="code-block"><code class="language-python"># Bonus: append to memory.py
-# Reuse Week 10's helper instead of redefining it
-from evaluator import llm_call
+def llm_call(client, model, prompt):
+    """Minimal LLM wrapper (standalone — no dependency on earlier weeks)."""
+    return client.models.generate_content(model=model, contents=prompt).text
 
 
 def rag_answer(client, gen_model, query, store, top_k=5):
@@ -1249,17 +1352,16 @@ Answer with citations to the source filenames."""
     return llm_call(client, gen_model, prompt), results</code></pre>
         <div class="cards-grid">
           <div class="card card-yellow">
-            <div class="card-header"><span class="icon">💡</span> Reusing <code class="inline-code">llm_call</code> from Week 10</div>
+            <div class="card-header"><span class="icon">💡</span> Why a Tiny Wrapper?</div>
             <div class="card-body">
               <ul>
-                <li>We defined <code class="inline-code">llm_call(client, model, prompt)</code> in <code class="inline-code">evaluator.py</code> (Week 10)</li>
-                <li>Just import it — don't redefine the same wrapper twice</li>
-                <li>If you skipped Week 10, define it here:</li>
+                <li>One place to add retries, logging, or a model switch later</li>
+                <li>The whole practice stays self-contained — nothing imported from earlier weeks</li>
+                <li>Same pattern you used in Week 10's <code class="inline-code">evaluator.py</code>, redefined here on purpose</li>
               </ul>
             </div>
           </div>
         </div>
-        <p class="slide-text"><code class="inline-code">def llm_call(client, model, prompt): return client.models.generate_content(model=model, contents=prompt).text</code></p>
         <div class="cards-grid">
           <div class="card card-yellow">
             <div class="card-header"><span class="icon">💡</span> Always Return BOTH</div>
@@ -1274,195 +1376,115 @@ Answer with citations to the source filenames."""
         </div>
       </div>
     </section>
-    <section class="slide" id="slide-22">
+    <section class="slide" id="slide-23">
       <div class="slide-content">
         <h2 class="slide-title">✅ <strong>Week 12 Practice Checklist</strong></h2>
         <div class="highlight-quote">Complete these stages in order:</div>
         <p class="slide-text"><strong>Stage 1 — Build the Memory</strong></p>
         <p class="slide-text">1. - [ ] Create <code class="inline-code">memory.py</code> with <code class="inline-code">strip_frontmatter()</code>, <code class="inline-code">chunk_text()</code>, <code class="inline-code">embed_text()</code>, <code class="inline-code">embed_batch()</code></p>
         <p class="slide-text">2. - [ ] Test <code class="inline-code">embed_text("hello")</code> — confirm you get a numpy array back</p>
-        <p class="slide-text">3. - [ ] Test <code class="inline-code">strip_frontmatter()</code> on one of your MD files — does it remove the YAML block?</p>
-        <p class="slide-text">4. - [ ] Add <code class="inline-code">build_vector_store()</code> with <code class="inline-code">on_progress</code> callback support</p>
+        <p class="slide-text">3. - [ ] Create <code class="inline-code">app.py</code> (v1) — the ✂️ playground: paste a paragraph → chunks → vectors</p>
+        <p class="slide-text">4. - [ ] Test <code class="inline-code">strip_frontmatter()</code> on a sample paper in <code class="inline-code">docs/</code> — does it remove the YAML block?</p>
+        <p class="slide-text">5. - [ ] Add <code class="inline-code">build_vector_store()</code> with <code class="inline-code">on_progress</code> callback support</p>
         <p class="slide-text"><strong>Stage 2 — Search</strong></p>
-        <p class="slide-text">5. - [ ] Add <code class="inline-code">cosine_sim()</code> and <code class="inline-code">search()</code></p>
-        <p class="slide-text">6. - [ ] Append the Streamlit section to <code class="inline-code">app.py</code> (with <code class="inline-code">st.progress</code> callback wired)</p>
-        <p class="slide-text">7. - [ ] Build the store — watch the progress bar advance</p>
-        <p class="slide-text">8. - [ ] Ask a question from one of your papers — does the top result come from that paper?</p>
-        <p class="slide-text">9. - [ ] <strong>Verify</strong>: open the top chunk's text — is it body content (good) or YAML metadata (bug)?</p>
+        <p class="slide-text">6. - [ ] Add <code class="inline-code">cosine_sim()</code> and <code class="inline-code">search()</code></p>
+        <p class="slide-text">7. - [ ] Extend <code class="inline-code">app.py</code> to v2 (file list + uploader + <code class="inline-code">st.progress</code> callback wired)</p>
+        <p class="slide-text">8. - [ ] Build the store — watch the progress bar advance, then inspect the 🔬 embedded-chunk samples</p>
+        <p class="slide-text">9. - [ ] Ask a question from one of the sample papers — does the top result come from that paper?</p>
+        <p class="slide-text">10. - [ ] <strong>Verify</strong>: open the top chunk's text — is it body content (good) or YAML metadata (bug)?</p>
         <p class="slide-text"><strong>Stage 3 — Explore</strong></p>
-        <p class="slide-text">10. - [ ] Ask a question NOT covered by any paper — what similarity scores do you see?</p>
-        <p class="slide-text">11. - [ ] Try chunk sizes 300, 800, 1500 — does retrieval quality change?</p>
-        <p class="slide-text">12. - [ ] Look at chunks that "felt wrong" — was the retrieval bad, or was the question ambiguous?</p>
+        <p class="slide-text">11. - [ ] Ask a question NOT covered by any paper — what similarity scores do you see?</p>
+        <p class="slide-text">12. - [ ] Try chunk sizes 300, 800, 1500 — does retrieval quality change?</p>
+        <p class="slide-text">13. - [ ] Look at chunks that "felt wrong" — was the retrieval bad, or was the question ambiguous?</p>
         <p class="slide-text"><strong>Stage 4 — Bonus</strong></p>
-        <p class="slide-text">13. - [ ] Add <code class="inline-code">rag_answer()</code> (import <code class="inline-code">llm_call</code> from <code class="inline-code">evaluator.py</code>) and a button that uses the top chunks for an LLM answer</p>
-        <p class="slide-text">14. - [ ] <strong>Persistence</strong>: save the store to a <code class="inline-code">.npz</code> file so you don't re-embed each session</p>
+        <p class="slide-text">14. - [ ] Add <code class="inline-code">llm_call()</code> + <code class="inline-code">rag_answer()</code> to <code class="inline-code">memory.py</code> and a "💬 RAG Answer" button in the app</p>
+        <p class="slide-text">15. - [ ] <strong>Persistence</strong>: save the store to a <code class="inline-code">.npz</code> file so you don't re-embed each session</p>
       </div>
     </section>
-    <section class="slide title-slide" id="slide-23">
+    <section class="slide title-slide" id="slide-24">
       <div class="slide-content">
         <h1 class="slide-title">Part 3: <strong>Discussion</strong></h1>
         <p class="slide-subtitle">Is Teaching AI a New Form of Mentorship?</p>
       </div>
     </section>
-    <section class="slide" id="slide-24">
-      <div class="slide-content">
-        <h2 class="slide-title">Week 11 — <strong>"Is Teaching AI a New Form of Mentorship?"</strong></h2>
-        <p class="slide-subtitle">9 responses analyzed — the class largely rejects the framing</p>
-        <div class="cards-grid">
-          <div class="card card-green">
-            <div class="card-header"><span class="icon">📊</span> The Vote Distribution</div>
-            <div class="card-body">
-              <ul>
-                <li><strong>None / rejected the framing</strong>: DongYun, Huy, Waad, Irfan — <strong>4 votes</strong></li>
-                <li><strong>Hulk only (3)</strong>: Yadanar — <strong>1 vote</strong></li>
-                <li><strong>Captain America + Hulk (2,3)</strong>: Ly, Manuella — <strong>2 votes</strong></li>
-                <li><strong>New paradigm proposed</strong>: Seher — <strong>1 vote</strong></li>
-                <li><strong>Synthesis of all three (1,2,3)</strong>: Rupam — <strong>1 vote</strong></li>
-              </ul>
-            </div>
-          </div>
-          <div class="card card-blue">
-            <div class="card-header"><span class="icon">🤝</span> The Surprise</div>
-            <div class="card-body">
-              <ul>
-                <li>Only <strong>3 out of 9</strong> picked a specific persona</li>
-                <li><strong>5 explicitly rejected</strong> the question's framing</li>
-                <li>The class is moving from "pick a stance" → "reframe the question"</li>
-                <li>This is intellectual maturity, not avoidance</li>
-              </ul>
-            </div>
-          </div>
-          <div class="card card-red">
-            <div class="card-header"><span class="icon">🔥</span> The Emerging Position</div>
-            <div class="card-body">
-              <ul>
-                <li>"Mentorship" is the wrong word — but architecture / authorship / containment IS the right frame</li>
-                <li>The interesting question isn't "can AI be a student?" but <strong>"what role should humans take?"</strong></li>
-              </ul>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
     <section class="slide" id="slide-25">
       <div class="slide-content">
-        <h2 class="slide-title">Theme 1 — <strong>The "Mentorship" Word is Suspect</strong></h2>
-        <p class="slide-subtitle">Three students attack the metaphor itself</p>
+        <h2 class="slide-title">Week 11 — <strong>"Is Teaching AI a New Form of Mentorship?"</strong></h2>
+        <p class="slide-subtitle">8 responses — the class says: wrong word, right loop</p>
         <div class="cards-grid">
-          <div class="card card-red">
-            <div class="card-header"><span class="icon">🚫</span> Yadanar — Language Shapes Behavior</div>
+          <div class="card card-green">
+            <div class="card-header"><span class="icon">📊</span> The Vote</div>
             <div class="card-body">
               <ul>
-                <li>"If we keep calling this mentoring, are we blurring the line between genuine guidance and simple automation?"</li>
-                <li>The word makes us <strong>feel safer</strong> than the actual situation warrants</li>
-                <li>"It also risks letting us off the hook" — we ask "is the AI learning?" instead of "are we designing well?"</li>
-              </ul>
-            </div>
-          </div>
-          <div class="card card-orange">
-            <div class="card-header"><span class="icon">🧠</span> Huy — It's Alignment Engineering</div>
-            <div class="card-body">
-              <ul>
-                <li>Not mentorship in the classical sense</li>
-                <li>It's "authoring at a higher level of abstraction"</li>
-                <li>"We are writing the values, constraints, and correction criteria that govern what 'better' means to the system"</li>
+                <li><strong>Iron Man — automate the loop (1)</strong>: Khine, Minh, Najwa</li>
+                <li><strong>Hulk — verify every fix (3)</strong>: Jeonghyeon, Qasim</li>
+                <li><strong>Iron Man + Hulk (1,3)</strong>: Seong su, Firman</li>
+                <li><strong>Defends the metaphor</strong>: Rustam — "a new form of mentorship, but humans stay responsible"</li>
               </ul>
             </div>
           </div>
           <div class="card card-blue">
-            <div class="card-header"><span class="icon">🔄</span> DongYun — But the Pattern IS Similar</div>
+            <div class="card-header"><span class="icon">🤝</span> Where Everyone Converged</div>
             <div class="card-body">
               <ul>
-                <li>"Mentorship: giving help and advice over a period of time"</li>
-                <li>Iterative prompting + refinement looks like exactly that</li>
-                <li>The metaphor isn't wrong — but it's incomplete</li>
+                <li>It's <strong>not mentorship</strong> — mentorship builds human judgment and character</li>
+                <li>Self-correction is an <strong>optimization loop</strong>: engineering, not a relationship</li>
+                <li>But the loop still needs a human at the checkpoints</li>
+              </ul>
+            </div>
+          </div>
+          <div class="card card-red">
+            <div class="card-header"><span class="icon">🔥</span> Three Insights Worth Keeping</div>
+            <div class="card-body">
+              <ul>
+                <li>Name it correctly: quality control, not nurturing</li>
+                <li>A fix is verified against <strong>external ground truth</strong>, not the model's confidence</li>
+                <li>Guard the <strong>critical</strong> checkpoints — not every checkpoint</li>
               </ul>
             </div>
           </div>
         </div>
-        <div class="highlight-quote">"Mentoring suggests dialogue, care, and growth of character. Self-correction is really just a technical loop." — Yadanar</div>
       </div>
     </section>
     <section class="slide" id="slide-26">
       <div class="slide-content">
-        <h2 class="slide-title">Theme 2 — <strong>From Supervision to Architecture</strong></h2>
-        <p class="slide-subtitle">The shift in human role</p>
+        <h2 class="slide-title">Three Takeaways from <strong>Your Responses</strong></h2>
         <div class="cards-grid">
           <div class="card card-blue">
-            <div class="card-header"><span class="icon">🏗️</span> Huy — Architectural Authorship</div>
+            <div class="card-header"><span class="icon">🏷️</span> Call It What It Is — Khine, Najwa, Firman</div>
             <div class="card-body">
               <ul>
-                <li>"Architect the value space within which autonomous action is permitted"</li>
-                <li>Not supervising every action — designing the rules of the game</li>
-                <li>"Carries just as much weight" as classical authorship</li>
+                <li>"Not mentorship, just quality control" — an optimization loop, functional engineering</li>
+                <li>Fail-safes, sandbox testing, auto-rollback: self-recovery is <strong>standard systems engineering</strong>, not nurturing</li>
+                <li>Mentorship belongs to humans; anthropomorphic words make the loop sound safer than it is</li>
               </ul>
             </div>
           </div>
           <div class="card card-orange">
-            <div class="card-header"><span class="icon">🛡️</span> Waad — Strategic Authorship</div>
+            <div class="card-header"><span class="icon">🧪</span> Verify Against the World, Not the Model — Khine, Seong su</div>
             <div class="card-body">
               <ul>
-                <li>"Manual supervision is simply unfeasible at scale"</li>
-                <li>"Define, manage, control, and verify the safe operating space"</li>
-                <li>Same idea, different vocabulary</li>
+                <li>Every self-correction checked against <strong>ground truth or physical measurement</strong>, never the model's own confidence</li>
+                <li>AI can introduce <strong>new errors while fixing old ones</strong> (Jeonghyeon, Qasim)</li>
+                <li>Firman's refinement: humans verify <strong>critical</strong> checkpoints — total manual review doesn't scale</li>
               </ul>
             </div>
           </div>
-          <div class="card card-green">
-            <div class="card-header"><span class="icon">🎓</span> Seher — Apprentice Paradigm</div>
+          <div class="card card-purple">
+            <div class="card-header"><span class="icon">🏗️</span> The Architect Writes the Protocols — Minh, Seong su</div>
             <div class="card-body">
               <ul>
-                <li>"AI is treated like an apprentice system"</li>
-                <li>Attempts → tests → receives critique → improves</li>
-                <li>"Humans design the boundaries, AI performs and improves, evaluation mechanisms decide when human judgment is truly needed"</li>
+                <li>Our role: design the baseline protocols and <strong>embed our feedback into them</strong></li>
+                <li>AI as a "supporting weapon" that strengthens human reasoning — not an independent pupil we raise</li>
+                <li>Rustam's dissent: keep the mentorship frame, as long as responsibility stays human</li>
               </ul>
             </div>
           </div>
         </div>
-        <div class="highlight-quote">"We aren't supervisors — we're architects of the value space the system operates inside." — synthesis</div>
+        <div class="highlight-quote">"Automate the fixing, keep the verification. Not mentorship, just quality control." — Khine</div>
       </div>
     </section>
     <section class="slide" id="slide-27">
-      <div class="slide-content">
-        <h2 class="slide-title">Theme 3 — <strong>The Boundary Problem</strong></h2>
-        <p class="slide-subtitle">Where humans MUST step in</p>
-        <div class="cards-grid">
-          <div class="card card-blue">
-            <div class="card-header"><span class="icon">🔍</span> Concrete Examples Students Gave</div>
-            <div class="card-body">
-              <ul>
-                <li><strong>Ly</strong>: AI generates simulation code → human verifies math/assumptions</li>
-                <li><strong>Manuella</strong>: AI revises citation → may sound stronger but cite wrong source</li>
-                <li><strong>Yadanar</strong>: AI flags errors → human decides if proposed fix is correct</li>
-                <li>All three describe: <strong>AI generates, human validates final correctness</strong></li>
-              </ul>
-            </div>
-          </div>
-          <div class="card card-green">
-            <div class="card-header"><span class="icon">🎯</span> The Common Pattern</div>
-            <div class="card-body">
-              <ul>
-                <li>AI handles <strong>iteration</strong> (cheap, repeatable, low-stakes)</li>
-                <li>Humans handle <strong>judgment</strong> (rare, expensive, high-stakes)</li>
-                <li>The boundary is set by the human (Seher's "design the boundaries")</li>
-              </ul>
-            </div>
-          </div>
-          <div class="card card-orange">
-            <div class="card-header"><span class="icon">⚠️</span> The Hard Question</div>
-            <div class="card-body">
-              <ul>
-                <li>WHERE you set the boundary determines everything</li>
-                <li>Set it too narrow → AI can't help much</li>
-                <li>Set it too wide → catastrophic failures slip through</li>
-                <li>"Knowing where to set the boundary" = the new senior skill</li>
-              </ul>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-    <section class="slide" id="slide-28">
       <div class="slide-content">
         <h2 class="slide-title">How This Connects to <strong>Today's Practice</strong></h2>
         <p class="slide-subtitle">Memory is NOT mentorship — but it changes what's possible</p>
@@ -1473,7 +1495,7 @@ Answer with citations to the source filenames."""
               <ul>
                 <li>Vector memory = the system "remembers" past documents and (optionally) past tasks</li>
                 <li>This isn't learning in the human sense — it's structured retrieval</li>
-                <li>Yadanar's point applies: don't anthropomorphize what is "just better tuned"</li>
+                <li>Khine's point applies: it's indexed retrieval, not a relationship — don't anthropomorphize the loop</li>
               </ul>
             </div>
           </div>
@@ -1484,7 +1506,7 @@ Answer with citations to the source filenames."""
                 <li>You decide what goes INTO the memory (chunks, sources, metadata)</li>
                 <li>You decide what queries CAN be answered (the search interface)</li>
                 <li>You decide what should be FORGOTTEN (stale data, failed attempts)</li>
-                <li>This is exactly Huy's "architecting the value space"</li>
+                <li>This is exactly Minh's "chief architect" role — embed your judgment into the protocols</li>
               </ul>
             </div>
           </div>
@@ -1502,7 +1524,7 @@ Answer with citations to the source filenames."""
         </div>
       </div>
     </section>
-    <section class="slide" id="slide-29">
+    <section class="slide" id="slide-28">
       <div class="slide-content">
         <h2 class="slide-title">Activity — <strong>Design the Memory Boundary</strong></h2>
         <p class="slide-subtitle">10 minutes — pair work</p>
@@ -1541,15 +1563,15 @@ Answer with citations to the source filenames."""
         </div>
       </div>
     </section>
-    <section class="slide" id="slide-30">
+    <section class="slide" id="slide-29">
       <div class="slide-content">
         <h2 class="slide-title">🗣️ <strong>Week 12 Discussion Questions</strong> (UST LMS)</h2>
         <div class="highlight-quote">Visit: <strong>UST LMS → Class → Discussion</strong></div>
         <p class="slide-text">1. Today you saw similarity scores for each retrieved chunk. <strong>Did the scores match your intuition</strong> of which papers were relevant? Share one example where the top score was the right answer, and one where it wasn't — what does that tell you about embedding limits?</p>
-        <p class="slide-text">2. Yadanar argued that calling AI self-correction "mentorship" makes people feel <strong>safer than they should</strong>. After building a vector memory today, <strong>does giving an AI "memory" carry similar risks of overclaiming</strong>? When would you call this "remembering" vs just "indexed retrieval"?</p>
+        <p class="slide-text">2. Last week the class argued that calling AI self-correction "mentorship" makes the loop sound <strong>safer than it is</strong> (Khine: "not mentorship, just quality control"). After building a vector memory today, <strong>does giving an AI "memory" carry similar risks of overclaiming</strong>? When would you call this "remembering" vs just "indexed retrieval"?</p>
       </div>
     </section>
-    <section class="slide" id="slide-31">
+    <section class="slide" id="slide-30">
       <div class="slide-content">
         <h2 class="slide-title">Want to Learn More?</h2>
         <p class="slide-text">Vector Databases & Embeddings</p>
@@ -1567,7 +1589,7 @@ Answer with citations to the source filenames."""
         <a href="https://anthropic.skilljar.com/introduction-to-model-context-protocol" target="_blank" class="reference-link">🎓 Introduction to Model Context Protocol</a>
       </div>
     </section>
-    <section class="slide" id="slide-32">
+    <section class="slide" id="slide-31">
       <div class="slide-content">
         <h2 class="slide-title">Wrap-Up of <strong>Week 12</strong></h2>
         <div class="cards-grid">
@@ -1591,7 +1613,7 @@ Answer with citations to the source filenames."""
             <div class="card-header"><span class="icon">🗣️</span> Discussion</div>
             <div class="card-body">
               <ul>
-                <li>Week 11 (9 responses): class rejects the "mentorship" metaphor; emerging consensus = humans architect the value space, not supervise every action; memory architecture = today's concrete example of that authorship</li>
+                <li>Week 11 (8 responses): class rejects the "mentorship" metaphor — it's quality control, not nurturing; verify fixes against external ground truth at critical checkpoints; memory architecture = today's concrete example of that authorship</li>
               </ul>
             </div>
           </div>
@@ -1621,7 +1643,7 @@ Answer with citations to the source filenames."""
         <a class="nav-link" onclick="goToSlide(1)">Intro</a>
         <a class="nav-link" onclick="goToSlide(3)">Lecture</a>
         <a class="nav-link" onclick="goToSlide(14)">Practice</a>
-        <a class="nav-link" onclick="goToSlide(23)">Discussion</a>
+        <a class="nav-link" onclick="goToSlide(25)">Discussion</a>
       </div>
     </div>
   </nav>
@@ -1629,7 +1651,7 @@ Answer with citations to the source filenames."""
   <script>
     const pres = document.getElementById('presentation');
     const pageInput = document.getElementById('pageInput');
-    const totalSlides = 32;
+    const totalSlides = 31;
     let currentSlide = 1;
 
     // Modal logic

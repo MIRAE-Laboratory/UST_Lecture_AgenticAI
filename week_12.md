@@ -18,7 +18,7 @@
   - The RAG pattern: retrieve → augment → generate
 
 - card(green, 💻): 2. Practice
-  - Build a vector memory from your paper PDFs (extends Week 6 pipeline)
+  - Build a vector memory over bundled sample papers — fully standalone
   - Ask a question → see the top N most relevant chunks with similarity scores
 
 - card(orange, 🗣️): 3. Discussion
@@ -296,15 +296,15 @@ graph LR
 - title: Practice Overview — **What We'll Build**
 
 - card(blue, 🎯): The Goal
-  - Take the **MD files extracted in Week 6** (paper PDFs → Markdown)
+  - Take the **sample papers in `docs/`** (3 Markdown papers are bundled)
   - Chunk them, embed each chunk, store in an in-memory vector DB
   - User asks a question → app shows **top N chunks** with similarity scores
   - Optional: pass top chunks to LLM for a synthesized answer
 
-- card(green, 📁): New File
+- card(green, 📁): Standalone Project — `practices/week12/`
+  - `docs/` — 3 sample papers (add your own `.md` files, or upload in the app)
   - `memory.py` — chunking, embedding, vector store, search
-  - `app.py` — append a new section "🧠 Paper Memory"
-  - Reuses MD files in `md_output/` from Week 6
+  - `app.py` — a complete Streamlit app (no code from earlier weeks needed)
 
 - card(orange, ⚡): Why Show Similarity Scores?
   - Transparency — user sees WHY this chunk was retrieved
@@ -320,6 +320,7 @@ graph LR
 
 ```python
 # memory.py
+import os                    # used by os.getenv in Step 2
 from pathlib import Path
 
 CHUNK_SIZE = 800       # characters per chunk
@@ -346,7 +347,7 @@ def chunk_text(text, size=CHUNK_SIZE, overlap=CHUNK_OVERLAP):
 ```
 
 - card(yellow, 💡): Why Strip Frontmatter?
-  - Week 6 MD files start with YAML metadata between `---` markers
+  - The sample papers (like most converted PDFs) start with YAML metadata between `---` markers
   - If we don't strip it, **chunk 0 of every paper is metadata** — pollutes search
   - We chunk only the BODY for semantic search
 
@@ -388,6 +389,57 @@ def embed_batch(client, texts, model=EMBEDDING_MODEL):
 
 =====
 
+## Slide: Playground
+- type: practice
+- title: Step 2½ — **Create `app.py` (v1): the Playground**
+- subtitle: A runnable mini app: paste a paragraph → chunks → vectors
+
+```python
+# app.py (v1) — create the file now.  Run:  streamlit run app.py
+import os
+import streamlit as st
+from dotenv import load_dotenv
+from google import genai
+from memory import chunk_text, embed_batch
+
+load_dotenv()
+client = genai.Client(api_key=os.environ.get("GOOGLE_API_KEY"))
+model = os.environ.get("LLM_MODEL", "gemini-3.1-flash-lite")
+
+st.title("🧠 Paper Memory (Vector Search)")
+
+st.subheader("✂️ Try It First: Chunk & Embed a Paragraph")
+demo_text = st.text_area("Paste a paragraph", height=120,
+                         placeholder="Paste a few sentences from any paper or article…")
+col1, col2 = st.columns(2)
+demo_size = col1.slider("Chunk size (chars)", 50, 400, 150, step=10)
+demo_overlap = col2.slider("Overlap (chars)", 0, 100, 30, step=10)
+
+if st.button("✂️ Chunk & Embed", disabled=not demo_text.strip()):
+    chunks = chunk_text(demo_text.strip(), size=demo_size, overlap=demo_overlap)
+    st.write(f"→ **{len(chunks)} chunks** (size {demo_size}, overlap {demo_overlap})")
+    with st.spinner("Embedding…"):
+        vectors = embed_batch(client, chunks)
+    for i, (ch, vec) in enumerate(zip(chunks, vectors)):
+        with st.expander(f"chunk {i} — {len(ch)} chars → {len(vec)}-dim vector",
+                         expanded=(i == 0)):
+            st.markdown("**① Chunk text:**")
+            st.text(ch)
+            st.markdown(f"**② Embedding vector** (first 8 of {len(vec)} numbers):")
+            st.code("[" + ", ".join(f"{v:+.4f}" for v in vec[:8]) + ", …]")
+            st.markdown("**③ First 40 dimensions, visualized:**")
+            st.bar_chart(vec[:40])
+
+st.divider()
+```
+
+- card(yellow, 💡): Why a Playground?
+  - The vector store is invisible — this makes the **text → chunk → vector** pipeline tangible on text YOU typed
+  - Play with the sliders: small chunk size on a short paragraph shows the **overlap** clearly
+  - Same `chunk_text` and `embed_batch` functions as the real pipeline — no demo-only code
+
+=====
+
 ## Slide: Build the Store
 - type: practice
 - title: Step 3 — **Build the Vector Store** (`memory.py`)
@@ -396,7 +448,9 @@ def embed_batch(client, texts, model=EMBEDDING_MODEL):
 ```python
 import time
 
-def build_vector_store(client, md_dir="md_output",
+DOCS_DIR = "docs"   # bundled sample papers; drop your own .md files here too
+
+def build_vector_store(client, md_dir=DOCS_DIR,
                        batch_size=20, on_progress=None):
     """Read all MD files, chunk them, embed in batches.
 
@@ -411,6 +465,8 @@ def build_vector_store(client, md_dir="md_output",
             chunks_meta.append({
                 "text": ch, "source": md_file.name, "chunk_idx": i,
             })
+    if not chunks_meta:
+        raise FileNotFoundError(f"No .md files found in '{md_dir}/'")
 
     # 2) Embed in batches — much faster + dodges per-minute rate limits
     store = []
@@ -431,10 +487,11 @@ def build_vector_store(client, md_dir="md_output",
     return store
 ```
 
-- card(yellow, 💡): Three Improvements over a Naive Loop
+- card(yellow, 💡): Four Improvements over a Naive Loop
   - **Strip frontmatter** — chunk only body text, not YAML metadata
   - **Batch embedding** — typically 10-20x faster than per-chunk calls
   - **Progress callback + retry** — UI can show a progress bar, recovers from transient errors
+  - **Fail loudly** — an empty `docs/` raises an error instead of silently building a 0-chunk store
 
 =====
 
@@ -449,9 +506,13 @@ def cosine_sim(a, b):
     return float(np.dot(a, b) / (np.linalg.norm(a) * np.linalg.norm(b)))
 
 
-def search(client, query, store, top_k=5):
-    """Return top_k chunks most similar to query, sorted by similarity."""
-    query_vec = embed_text(client, query)
+def search(client, query, store, top_k=5, query_vec=None):
+    """Return top_k chunks most similar to query, sorted by similarity.
+
+    Pass a precomputed query_vec to reuse it (e.g., for visualization).
+    """
+    if query_vec is None:
+        query_vec = embed_text(client, query)
     scored = []
     for item in store:
         sim = cosine_sim(query_vec, item["embedding"])
@@ -469,47 +530,75 @@ def search(client, query, store, top_k=5):
 
 ## Slide: Streamlit UI
 - type: practice
-- title: Step 5 — **Streamlit UI** (append to `app.py`)
+- title: Step 5 — **Extend `app.py` (v2)**: Corpus, Build, Search
 - subtitle: Build store once, query many times
 
 ```python
-# === Top of app.py (same setup as Week 10) ===
-import os
-from dotenv import load_dotenv
-from google import genai
+# app.py (v2) — extend the file you created in Step 2½.
+# 1) Grow the imports at the top to:
+from pathlib import Path
+import pandas as pd
+from memory import (DOCS_DIR, build_vector_store, search,
+                    embed_text, embed_batch, chunk_text)
 
-load_dotenv()
-client = genai.Client(api_key=os.environ.get("GOOGLE_API_KEY"))
-model = os.environ.get("LLM_MODEL", "gemini-3.1-flash-lite")
+# 2) Append everything below AFTER the playground's st.divider()
 
-import streamlit as st
-from memory import build_vector_store, search   # NEW for Week 12
+# Corpus: bundled samples in docs/ + optional uploads
+# Anchor to this file's folder — works no matter where streamlit is launched from
+docs_dir = Path(__file__).parent / DOCS_DIR
+docs_dir.mkdir(exist_ok=True)
+uploaded = st.file_uploader("Add your own papers (.md / .txt)",
+                            type=["md", "txt"], accept_multiple_files=True)
+for f in uploaded or []:
+    (docs_dir / f.name).write_bytes(f.getvalue())
 
-# === Append at the bottom of app.py ===
-st.divider()
-st.header("🧠 Paper Memory (Vector Search)")
+md_files = sorted(docs_dir.glob("*.md"))
+if md_files:
+    st.write(f"📁 **{len(md_files)} documents**: " + ", ".join(f.name for f in md_files))
+else:
+    st.warning(f"`{DOCS_DIR}/` is empty — restore the samples or upload your own.")
 
 if "vector_store" not in st.session_state:
     st.session_state.vector_store = None
 
-if st.button("🔨 Build / Rebuild Vector Store"):
+if st.button("🔨 Build / Rebuild Vector Store", disabled=not md_files):
     bar = st.progress(0.0)
     status = st.empty()
     def cb(frac, msg):
         bar.progress(frac)
         status.text(msg)
-    st.session_state.vector_store = build_vector_store(client, on_progress=cb)
+    st.session_state.vector_store = build_vector_store(client, md_dir=docs_dir,
+                                                       on_progress=cb)
     status.text(f"✅ Built store with {len(st.session_state.vector_store)} chunks")
 
+# Results: samples of embedded chunks — see text → chunk → vector at a glance
+if st.session_state.vector_store:
+    st.subheader("🔬 Results: Samples of Embedded Chunks")
+    st.caption("Original text → chunk (800 chars, 100 overlap) → embedding vector")
+    for item in st.session_state.vector_store[:3]:
+        vec = item["embedding"]
+        with st.expander(
+            f"{item['source']} — chunk {item['chunk_idx']} "
+            f"({len(item['text'])} chars → {len(vec)}-dim vector)"
+        ):
+            st.markdown("**① Chunk text** (what got embedded):")
+            st.text(item["text"][:400] + ("…" if len(item["text"]) > 400 else ""))
+            st.markdown(f"**② Embedding vector** (first 8 of {len(vec)} numbers):")
+            st.code("[" + ", ".join(f"{v:+.4f}" for v in vec[:8]) + ", …]")
+            st.markdown("**③ First 40 dimensions, visualized:**")
+            st.bar_chart(vec[:40])
+
 query = st.text_input(
-    "Ask about your papers",
-    placeholder="e.g., How does deep learning predict material properties?",
+    "Ask about the papers",
+    placeholder="e.g., How do CNNs classify weld flaws in ultrasonic testing?",
 )
 top_k = st.slider("How many results", 1, 10, 5)
 
 if st.button("🔍 Search", disabled=not (query and st.session_state.vector_store)):
     with st.spinner("Searching..."):
-        results = search(client, query, st.session_state.vector_store, top_k=top_k)
+        query_vec = embed_text(client, query)   # embed once, reuse for viz
+        results = search(client, query, st.session_state.vector_store,
+                         top_k=top_k, query_vec=query_vec)
 
     for i, r in enumerate(results, 1):
         with st.expander(
@@ -517,11 +606,21 @@ if st.button("🔍 Search", disabled=not (query and st.session_state.vector_stor
             f"{r['source']} (chunk {r['chunk_idx']})"
         ):
             st.write(r["text"])
+            st.markdown(
+                f"**Query vector vs chunk vector** (first 40 of {len(query_vec)} dims "
+                "— the more the two lines move together, the higher the cosine similarity):"
+            )
+            st.line_chart(pd.DataFrame({
+                "query": query_vec[:40],
+                "chunk": r["embedding"][:40],
+            }))
 ```
 
-- card(yellow, 💡): Two Important Details
-  - **`client` setup** — same `genai.Client(...)` as Week 10; reuse the same `.env`
+- card(yellow, 💡): Four Important Details
+  - **Visible corpus** — the app lists exactly which files will be embedded; the Build button is disabled when `docs/` is empty (no silent empty store)
+  - **Uploader** — students can add their own `.md`/`.txt` papers without touching the file system
   - **Progress callback** — wires `build_vector_store(on_progress=cb)` to `st.progress()` so the user sees embedding progress (not a frozen screen)
+  - **Embedded-chunk samples** — after Build, the first 3 chunks are shown with their text and vector (first 8 numbers + a 40-dim bar chart); chunks 0–2 are adjacent, so you can SEE the 100-char overlap
 
 =====
 
@@ -532,8 +631,9 @@ if st.button("🔍 Search", disabled=not (query and st.session_state.vector_stor
 
 ```python
 # Bonus: append to memory.py
-# Reuse Week 10's helper instead of redefining it
-from evaluator import llm_call
+def llm_call(client, model, prompt):
+    """Minimal LLM wrapper (standalone — no dependency on earlier weeks)."""
+    return client.models.generate_content(model=model, contents=prompt).text
 
 
 def rag_answer(client, gen_model, query, store, top_k=5):
@@ -555,11 +655,10 @@ Answer with citations to the source filenames."""
     return llm_call(client, gen_model, prompt), results
 ```
 
-- card(yellow, 💡): Reusing `llm_call` from Week 10
-  - We defined `llm_call(client, model, prompt)` in `evaluator.py` (Week 10)
-  - Just import it — don't redefine the same wrapper twice
-  - If you skipped Week 10, define it here:
-    `def llm_call(client, model, prompt): return client.models.generate_content(model=model, contents=prompt).text`
+- card(yellow, 💡): Why a Tiny Wrapper?
+  - One place to add retries, logging, or a model switch later
+  - The whole practice stays self-contained — nothing imported from earlier weeks
+  - Same pattern you used in Week 10's `evaluator.py`, redefined here on purpose
 
 - card(yellow, 💡): Always Return BOTH
   - Return the answer AND the retrieved chunks
@@ -577,24 +676,25 @@ Answer with citations to the source filenames."""
 ### Stage 1 — Build the Memory
 1. - [ ] Create `memory.py` with `strip_frontmatter()`, `chunk_text()`, `embed_text()`, `embed_batch()`
 2. - [ ] Test `embed_text("hello")` — confirm you get a numpy array back
-3. - [ ] Test `strip_frontmatter()` on one of your MD files — does it remove the YAML block?
-4. - [ ] Add `build_vector_store()` with `on_progress` callback support
+3. - [ ] Create `app.py` (v1) — the ✂️ playground: paste a paragraph → chunks → vectors
+4. - [ ] Test `strip_frontmatter()` on a sample paper in `docs/` — does it remove the YAML block?
+5. - [ ] Add `build_vector_store()` with `on_progress` callback support
 
 ### Stage 2 — Search
-5. - [ ] Add `cosine_sim()` and `search()`
-6. - [ ] Append the Streamlit section to `app.py` (with `st.progress` callback wired)
-7. - [ ] Build the store — watch the progress bar advance
-8. - [ ] Ask a question from one of your papers — does the top result come from that paper?
-9. - [ ] **Verify**: open the top chunk's text — is it body content (good) or YAML metadata (bug)?
+6. - [ ] Add `cosine_sim()` and `search()`
+7. - [ ] Extend `app.py` to v2 (file list + uploader + `st.progress` callback wired)
+8. - [ ] Build the store — watch the progress bar advance, then inspect the 🔬 embedded-chunk samples
+9. - [ ] Ask a question from one of the sample papers — does the top result come from that paper?
+10. - [ ] **Verify**: open the top chunk's text — is it body content (good) or YAML metadata (bug)?
 
 ### Stage 3 — Explore
-10. - [ ] Ask a question NOT covered by any paper — what similarity scores do you see?
-11. - [ ] Try chunk sizes 300, 800, 1500 — does retrieval quality change?
-12. - [ ] Look at chunks that "felt wrong" — was the retrieval bad, or was the question ambiguous?
+11. - [ ] Ask a question NOT covered by any paper — what similarity scores do you see?
+12. - [ ] Try chunk sizes 300, 800, 1500 — does retrieval quality change?
+13. - [ ] Look at chunks that "felt wrong" — was the retrieval bad, or was the question ambiguous?
 
 ### Stage 4 — Bonus
-13. - [ ] Add `rag_answer()` (import `llm_call` from `evaluator.py`) and a button that uses the top chunks for an LLM answer
-14. - [ ] **Persistence**: save the store to a `.npz` file so you don't re-embed each session
+14. - [ ] Add `llm_call()` + `rag_answer()` to `memory.py` and a "💬 RAG Answer" button in the app
+15. - [ ] **Persistence**: save the store to a `.npz` file so you don't re-embed each session
 
 =====
 
@@ -610,96 +710,46 @@ Answer with citations to the source filenames."""
 ## Slide: Week 11 Discussion Recap
 - type: cards
 - title: Week 11 — **"Is Teaching AI a New Form of Mentorship?"**
-- subtitle: 9 responses analyzed — the class largely rejects the framing
+- subtitle: 8 responses — the class says: wrong word, right loop
 
-- card(green, 📊): The Vote Distribution
-  - **None / rejected the framing**: DongYun, Huy, Waad, Irfan — **4 votes**
-  - **Hulk only (3)**: Yadanar — **1 vote**
-  - **Captain America + Hulk (2,3)**: Ly, Manuella — **2 votes**
-  - **New paradigm proposed**: Seher — **1 vote**
-  - **Synthesis of all three (1,2,3)**: Rupam — **1 vote**
+- card(green, 📊): The Vote
+  - **Iron Man — automate the loop (1)**: Khine, Minh, Najwa
+  - **Hulk — verify every fix (3)**: Jeonghyeon, Qasim
+  - **Iron Man + Hulk (1,3)**: Seong su, Firman
+  - **Defends the metaphor**: Rustam — "a new form of mentorship, but humans stay responsible"
 
-- card(blue, 🤝): The Surprise
-  - Only **3 out of 9** picked a specific persona
-  - **5 explicitly rejected** the question's framing
-  - The class is moving from "pick a stance" → "reframe the question"
-  - This is intellectual maturity, not avoidance
+- card(blue, 🤝): Where Everyone Converged
+  - It's **not mentorship** — mentorship builds human judgment and character
+  - Self-correction is an **optimization loop**: engineering, not a relationship
+  - But the loop still needs a human at the checkpoints
 
-- card(red, 🔥): The Emerging Position
-  - "Mentorship" is the wrong word — but architecture / authorship / containment IS the right frame
-  - The interesting question isn't "can AI be a student?" but **"what role should humans take?"**
-
-=====
-
-## Slide: Theme 1
-- type: cards
-- title: Theme 1 — **The "Mentorship" Word is Suspect**
-- subtitle: Three students attack the metaphor itself
-
-- card(red, 🚫): Yadanar — Language Shapes Behavior
-  - "If we keep calling this mentoring, are we blurring the line between genuine guidance and simple automation?"
-  - The word makes us **feel safer** than the actual situation warrants
-  - "It also risks letting us off the hook" — we ask "is the AI learning?" instead of "are we designing well?"
-
-- card(orange, 🧠): Huy — It's Alignment Engineering
-  - Not mentorship in the classical sense
-  - It's "authoring at a higher level of abstraction"
-  - "We are writing the values, constraints, and correction criteria that govern what 'better' means to the system"
-
-- card(blue, 🔄): DongYun — But the Pattern IS Similar
-  - "Mentorship: giving help and advice over a period of time"
-  - Iterative prompting + refinement looks like exactly that
-  - The metaphor isn't wrong — but it's incomplete
-
-- highlight-quote: "Mentoring suggests dialogue, care, and growth of character. Self-correction is really just a technical loop." — Yadanar
+- card(red, 🔥): Three Insights Worth Keeping
+  - Name it correctly: quality control, not nurturing
+  - A fix is verified against **external ground truth**, not the model's confidence
+  - Guard the **critical** checkpoints — not every checkpoint
 
 =====
 
-## Slide: Theme 2
+## Slide: Three Takeaways
 - type: cards
-- title: Theme 2 — **From Supervision to Architecture**
-- subtitle: The shift in human role
+- title: Three Takeaways from **Your Responses**
 
-- card(blue, 🏗️): Huy — Architectural Authorship
-  - "Architect the value space within which autonomous action is permitted"
-  - Not supervising every action — designing the rules of the game
-  - "Carries just as much weight" as classical authorship
+- card(blue, 🏷️): Call It What It Is — Khine, Najwa, Firman
+  - "Not mentorship, just quality control" — an optimization loop, functional engineering
+  - Fail-safes, sandbox testing, auto-rollback: self-recovery is **standard systems engineering**, not nurturing
+  - Mentorship belongs to humans; anthropomorphic words make the loop sound safer than it is
 
-- card(orange, 🛡️): Waad — Strategic Authorship
-  - "Manual supervision is simply unfeasible at scale"
-  - "Define, manage, control, and verify the safe operating space"
-  - Same idea, different vocabulary
+- card(orange, 🧪): Verify Against the World, Not the Model — Khine, Seong su
+  - Every self-correction checked against **ground truth or physical measurement**, never the model's own confidence
+  - AI can introduce **new errors while fixing old ones** (Jeonghyeon, Qasim)
+  - Firman's refinement: humans verify **critical** checkpoints — total manual review doesn't scale
 
-- card(green, 🎓): Seher — Apprentice Paradigm
-  - "AI is treated like an apprentice system"
-  - Attempts → tests → receives critique → improves
-  - "Humans design the boundaries, AI performs and improves, evaluation mechanisms decide when human judgment is truly needed"
+- card(purple, 🏗️): The Architect Writes the Protocols — Minh, Seong su
+  - Our role: design the baseline protocols and **embed our feedback into them**
+  - AI as a "supporting weapon" that strengthens human reasoning — not an independent pupil we raise
+  - Rustam's dissent: keep the mentorship frame, as long as responsibility stays human
 
-- highlight-quote: "We aren't supervisors — we're architects of the value space the system operates inside." — synthesis
-
-=====
-
-## Slide: Theme 3
-- type: cards
-- title: Theme 3 — **The Boundary Problem**
-- subtitle: Where humans MUST step in
-
-- card(blue, 🔍): Concrete Examples Students Gave
-  - **Ly**: AI generates simulation code → human verifies math/assumptions
-  - **Manuella**: AI revises citation → may sound stronger but cite wrong source
-  - **Yadanar**: AI flags errors → human decides if proposed fix is correct
-  - All three describe: **AI generates, human validates final correctness**
-
-- card(green, 🎯): The Common Pattern
-  - AI handles **iteration** (cheap, repeatable, low-stakes)
-  - Humans handle **judgment** (rare, expensive, high-stakes)
-  - The boundary is set by the human (Seher's "design the boundaries")
-
-- card(orange, ⚠️): The Hard Question
-  - WHERE you set the boundary determines everything
-  - Set it too narrow → AI can't help much
-  - Set it too wide → catastrophic failures slip through
-  - "Knowing where to set the boundary" = the new senior skill
+- highlight-quote: "Automate the fixing, keep the verification. Not mentorship, just quality control." — Khine
 
 =====
 
@@ -711,13 +761,13 @@ Answer with citations to the source filenames."""
 - card(blue, 🧠): What Memory Adds
   - Vector memory = the system "remembers" past documents and (optionally) past tasks
   - This isn't learning in the human sense — it's structured retrieval
-  - Yadanar's point applies: don't anthropomorphize what is "just better tuned"
+  - Khine's point applies: it's indexed retrieval, not a relationship — don't anthropomorphize the loop
 
 - card(green, 🏗️): The Architectural Question
   - You decide what goes INTO the memory (chunks, sources, metadata)
   - You decide what queries CAN be answered (the search interface)
   - You decide what should be FORGOTTEN (stale data, failed attempts)
-  - This is exactly Huy's "architecting the value space"
+  - This is exactly Minh's "chief architect" role — embed your judgment into the protocols
 
 - card(orange, 🤔): The Selective Memory Problem
   - Should the agent remember its failed attempts?
@@ -757,7 +807,7 @@ Answer with citations to the source filenames."""
 > Visit: **UST LMS → Class → Discussion**
 
 1. Today you saw similarity scores for each retrieved chunk. **Did the scores match your intuition** of which papers were relevant? Share one example where the top score was the right answer, and one where it wasn't — what does that tell you about embedding limits?
-2. Yadanar argued that calling AI self-correction "mentorship" makes people feel **safer than they should**. After building a vector memory today, **does giving an AI "memory" carry similar risks of overclaiming**? When would you call this "remembering" vs just "indexed retrieval"?
+2. Last week the class argued that calling AI self-correction "mentorship" makes the loop sound **safer than it is** (Khine: "not mentorship, just quality control"). After building a vector memory today, **does giving an AI "memory" carry similar risks of overclaiming**? When would you call this "remembering" vs just "indexed retrieval"?
 
 =====
 
@@ -794,6 +844,6 @@ Anthropic Free Online Courses
   - Built a paper memory: chunk MD files → embed each chunk → store in numpy → search by cosine similarity; UI shows top N chunks with similarity scores for transparency
 
 - card(orange, 🗣️): Discussion
-  - Week 11 (9 responses): class rejects the "mentorship" metaphor; emerging consensus = humans architect the value space, not supervise every action; memory architecture = today's concrete example of that authorship
+  - Week 11 (8 responses): class rejects the "mentorship" metaphor — it's quality control, not nurturing; verify fixes against external ground truth at critical checkpoints; memory architecture = today's concrete example of that authorship
 
 **Next week:** One agent becomes a team — **multi-agent systems**: roles, orchestration patterns, and who is allowed to see what.
