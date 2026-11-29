@@ -918,12 +918,11 @@
             </div>
           </div>
           <div class="card card-green">
-            <div class="card-header"><span class="icon">📁</span> Files</div>
+            <div class="card-header"><span class="icon">📁</span> Standalone Project — <code class="inline-code">practices/week13/</code></div>
             <div class="card-body">
               <ul>
-                <li><code class="inline-code">team.py</code> — role definitions + orchestrator</li>
-                <li><code class="inline-code">app.py</code> — append "👥 Research Team" section</li>
-                <li>Reuses <code class="inline-code">llm_call</code> from <code class="inline-code">evaluator.py</code> (Week 10)</li>
+                <li><code class="inline-code">team.py</code> — <code class="inline-code">llm_call</code> + role definitions + orchestrator (self-contained)</li>
+                <li><code class="inline-code">app.py</code> — a complete Streamlit app (no code from earlier weeks needed)</li>
               </ul>
             </div>
           </div>
@@ -944,8 +943,11 @@
       <div class="slide-content">
         <h2 class="slide-title">Step 1 — <strong>Define the Roles</strong> (<code class="inline-code">team.py</code>)</h2>
         <p class="slide-subtitle">Two distinct system prompts — that's what makes them different</p>
-        <pre class="code-block"><code class="language-python"># team.py
-from evaluator import llm_call   # reuse from Week 10
+        <pre class="code-block"><code class="language-python"># team.py — standalone: no imports from earlier weeks
+def llm_call(client, model, prompt):
+    """Minimal LLM wrapper."""
+    return client.models.generate_content(model=model, contents=prompt).text
+
 
 ROLES = {
     "proposer": {
@@ -1053,15 +1055,20 @@ Be direct but constructive. Output 3-5 bullet points only. No preamble.""",
     </section>
     <section class="slide practice-slide" id="slide-18">
       <div class="slide-content">
-        <h2 class="slide-title">Step 4 — <strong>Streamlit UI</strong> (append to <code class="inline-code">app.py</code>)</h2>
+        <h2 class="slide-title">Step 4 — <strong>Streamlit UI</strong> (<code class="inline-code">app.py</code>, standalone)</h2>
         <p class="slide-subtitle">Run the team, show all 3 rounds</p>
-        <pre class="code-block"><code class="language-python"># === Top of app.py — same client setup as Week 10/12 ===
-# (load_dotenv, genai.Client, model = os.environ.get("LLM_MODEL", "gemini-3.1-flash-lite"))
+        <pre class="code-block"><code class="language-python"># app.py — Run:  streamlit run app.py
+import os
+import streamlit as st
+from dotenv import load_dotenv
+from google import genai
 from team import ROLES, role_play_simulation
 
-# === Append at the bottom ===
-st.divider()
-st.header("👥 Research Team — Proposer + Reviewer")
+load_dotenv()
+client = genai.Client(api_key=os.environ.get("GOOGLE_API_KEY"))
+model = os.environ.get("LLM_MODEL", "gemini-3.1-flash-lite")
+
+st.title("👥 Research Team — Proposer + Reviewer")
 
 topic = st.text_input(
     "Research topic",
@@ -1102,7 +1109,7 @@ if st.button("▶️ Run Team", disabled=not topic):
         <p class="slide-text">2. - [ ] Add <code class="inline-code">run_role()</code> and test it alone — does the Reviewer produce 3-5 bullets?</p>
         <p class="slide-text">3. - [ ] Add <code class="inline-code">role_play_simulation()</code> — verify all 3 turns appear in the log</p>
         <p class="slide-text"><strong>Stage 2 — UI</strong></p>
-        <p class="slide-text">4. - [ ] Append the Research Team section to <code class="inline-code">app.py</code></p>
+        <p class="slide-text">4. - [ ] Write <code class="inline-code">app.py</code> — the complete standalone app</p>
         <p class="slide-text">5. - [ ] Run with a topic from your own research field</p>
         <p class="slide-text">6. - [ ] Compare Round 1 vs Round 3 — did the revision actually improve?</p>
         <p class="slide-text"><strong>Stage 3 — Experiment</strong></p>
@@ -1111,7 +1118,7 @@ if st.button("▶️ Run Team", disabled=not topic):
         <p class="slide-text">9. - [ ] <strong>Bonus</strong>: add a third role (e.g., "Final Editor") to make a Pipeline of 3</p>
         <p class="slide-text"><strong>Stage 4 — Bonus</strong></p>
         <p class="slide-text">10. - [ ] Show ONLY the final hypothesis (collapse intermediate turns) — does the user trust it less without seeing the process?</p>
-        <p class="slide-text">11. - [ ] Pair this with Week 10 evaluator — score the final hypothesis with the rubric</p>
+        <p class="slide-text">11. - [ ] Score the final hypothesis with a simple rubric prompt (write your own <code class="inline-code">evaluate()</code> — one <code class="inline-code">llm_call</code> asking for a 1–10 score + reason)</p>
       </div>
     </section>
     <section class="slide title-slide" id="slide-20">
@@ -1123,40 +1130,36 @@ if st.button("▶️ Run Team", disabled=not topic):
     <section class="slide" id="slide-21">
       <div class="slide-content">
         <h2 class="slide-title">Week 12 — <strong>Should AI Remember Failed Experiments?</strong></h2>
-        <p class="slide-subtitle">14 responses — near-universal "yes", but the consensus starts to crack</p>
+        <p class="slide-subtitle">9 responses — unanimous: keep the failures. Iron Man's first clean win</p>
         <div class="cards-grid">
           <div class="card card-green">
-            <div class="card-header"><span class="icon">📊</span> The Vote Pattern</div>
+            <div class="card-header"><span class="icon">📊</span> The Vote</div>
             <div class="card-body">
               <ul>
-                <li><strong>All three (1,2,3)</strong>: Huy, Manuella, Nazhiefah — <strong>3</strong></li>
-                <li><strong>Hulk only (3)</strong>: Irfan, Hyunwoo, Ly — <strong>3</strong></li>
-                <li><strong>None / reframe</strong>: Margareth, Yadanar, Seher — <strong>3</strong></li>
-                <li><strong>Iron Man + Hulk (1,3)</strong>: DongYun — <strong>1</strong></li>
-                <li><strong>Cap + Hulk (2,3)</strong>: Waad — <strong>1</strong></li>
-                <li><strong>Iron Man + Cap (1,2, anti-Hulk)</strong>: Gyeongsu — <strong>1</strong></li>
-                <li><strong>Iron Man only (1)</strong>: Tan — <strong>1</strong></li>
-                <li><strong>"It depends" (definition)</strong>: Jaewhoon — <strong>1</strong></li>
+                <li><strong>Iron Man — negative data is fuel (1)</strong>: Najwa, Minh, Khine, Seong su, Batool</li>
+                <li><strong>Iron Man + Hulk (1,3)</strong>: Azzahra, Rustam</li>
+                <li><strong>Hulk — retain, but verify (3)</strong>: Qasim</li>
+                <li><strong>All three (1,2,3)</strong>: Firman — "they all agree: never delete"</li>
               </ul>
             </div>
           </div>
           <div class="card card-blue">
-            <div class="card-header"><span class="icon">🤝</span> The (Almost) Universal Yes</div>
+            <div class="card-header"><span class="icon">🤝</span> Where Everyone Converged</div>
             <div class="card-body">
               <ul>
-                <li>13/14 agree failed experiments should be retained in some form</li>
-                <li>Backed by <strong>real industry practice</strong>: Waad (nuclear OEF), Hyunwoo (robotics safety)</li>
-                <li>The disagreement is about <strong>how to manage</strong> — and now, <strong>what even counts</strong> as a failure</li>
+                <li><strong>Nobody voted to forget</strong> — negative data is a scientific asset, not waste</li>
+                <li>Seong su: RL agents learned Mario <em>from</em> thousands of failures — failure IS the training signal</li>
+                <li>Firman: production systems already do this — <strong>logs + versioning + retrieval</strong> (exactly last week's vector memory)</li>
               </ul>
             </div>
           </div>
           <div class="card card-red">
-            <div class="card-header"><span class="icon">🔥</span> The Cracks Appear</div>
+            <div class="card-header"><span class="icon">🔥</span> Three Insights Worth Keeping</div>
             <div class="card-body">
               <ul>
-                <li><strong>Gyeongsu</strong> rejects Hulk: "babysitting the system defeats automation"</li>
-                <li><strong>Jaewhoon</strong>: "it depends what we define as 'failed experiment'" — and sometimes delete + reset is right</li>
-                <li>Class moves from "should we?" → "how?" → "what counts, and who decides?"</li>
+                <li>A failure must be <strong>diagnosed before it is learned from</strong></li>
+                <li>AI must not <strong>auto-discard</strong> "irrelevant" results</li>
+                <li>Oversight means <strong>updating the rules</strong>, not checking every fix</li>
               </ul>
             </div>
           </div>
@@ -1165,123 +1168,43 @@ if st.button("▶️ Run Team", disabled=not topic):
     </section>
     <section class="slide" id="slide-22">
       <div class="slide-content">
-        <h2 class="slide-title">Theme 1 — <strong>The Reframers</strong></h2>
-        <p class="slide-subtitle">Beyond "remember or forget"</p>
+        <h2 class="slide-title">Three Takeaways from <strong>Your Responses</strong></h2>
         <div class="cards-grid">
           <div class="card card-blue">
-            <div class="card-header"><span class="icon">🗂️</span> Margareth — Structured Storage</div>
+            <div class="card-header"><span class="icon">🏷️</span> Diagnose Before You Learn — Batool</div>
             <div class="card-body">
               <ul>
-                <li>"Instead of storing everything in the AI's memory or context, maintain a structured history (DB, log) that can be queried"</li>
-                <li>Example: Bayesian optimization — past data builds a model, not just recall</li>
-                <li><strong>Selective storage AND structured use</strong> of negative data</li>
+                <li>A failed PCR may mean a bad primer, <strong>not</strong> a bad hypothesis — technical error ≠ scientific signal</li>
+                <li>Feed a mislabeled failure to the AI and it learns the <strong>wrong lesson</strong> confidently</li>
+                <li>The human's job: label <strong>WHY it failed</strong> before it enters the memory</li>
               </ul>
             </div>
           </div>
           <div class="card card-orange">
-            <div class="card-header"><span class="icon">🔥</span> Yadanar — Lessons, Not Logs</div>
+            <div class="card-header"><span class="icon">🔀</span> Never Let AI Auto-Prune — Rustam</div>
             <div class="card-body">
               <ul>
-                <li>"AI should not just store failed experiments or erase them. It should learn from them."</li>
-                <li>"You do not remember every time you got burned, but you learn not to touch fire"</li>
-                <li>Transform raw failures into <strong>abstracted principles</strong></li>
+                <li>"An experiment that fails under one set of conditions may provide useful insights under another"</li>
+                <li>AI should <strong>not decide on its own</strong> which results are irrelevant to delete</li>
+                <li>Keep the complete history; require human approval for high-risk recommendations</li>
               </ul>
             </div>
           </div>
           <div class="card card-purple">
-            <div class="card-header"><span class="icon">💎</span> Seher — Living Records</div>
+            <div class="card-header"><span class="icon">⚙️</span> Oversight = Updating Rules, Not Babysitting — Khine</div>
             <div class="card-body">
               <ul>
-                <li>The hidden flaw in "type failures before filing": classification at storage time freezes interpretation</li>
-                <li>Chatbot example: frustrating conversations were filed as failures — actually the most valuable signal</li>
-                <li><strong>Proposal</strong>: store raw data + versioned interpretation layer that updates over time</li>
+                <li>A self-healing coating isn't "mentored" — it follows designed protocols</li>
+                <li>"We don't check every scratch" — but <strong>when a new kind of failure appears, we update the rules</strong></li>
+                <li>The checkpoint belongs at the protocol level, not on every individual fix</li>
               </ul>
             </div>
           </div>
         </div>
-        <div class="highlight-quote">"Don't archive failures. Version them." — Seher</div>
+        <div class="highlight-quote">"Scientific progress should not depend only on discovering what works, but also on systematically understanding why certain approaches fail." — Rustam</div>
       </div>
     </section>
     <section class="slide" id="slide-23">
-      <div class="slide-content">
-        <h2 class="slide-title">Theme 2 — <strong>Huy's Infrastructure + Industry Grounding</strong></h2>
-        <p class="slide-subtitle">The "yes" is backed by how high-stakes fields already work</p>
-        <div class="cards-grid">
-          <div class="card card-blue">
-            <div class="card-header"><span class="icon">🏗️</span> Huy — Three Conditions for Useful Negative Data</div>
-            <div class="card-body">
-              <ul>
-                <li><strong>Contextual metadata</strong> — a failure log without parameters/conditions is noise, not signal</li>
-                <li><strong>Temporal tagging</strong> — a failed approach in one tech generation may be viable in the next</li>
-                <li><strong>Shared infrastructure</strong> — most negative data is locked in proprietary lab notebooks</li>
-              </ul>
-            </div>
-          </div>
-          <div class="card card-green">
-            <div class="card-header"><span class="icon">☢️</span> Waad — Nuclear Safety Already Does This</div>
-            <div class="card-body">
-              <ul>
-                <li>"Every model, calculation, assumption, result — successful or not — is documented"</li>
-                <li><strong>Operating Experience Feedback (OEF)</strong>: a formal culture of preserving incidents, errors, near-misses</li>
-                <li>"The goal is not to hide mistakes, but to understand them" — real-world proof of the "always retain" view</li>
-              </ul>
-            </div>
-          </div>
-          <div class="card card-orange">
-            <div class="card-header"><span class="icon">🤖</span> Hyunwoo — Robotics Safety</div>
-            <div class="card-body">
-              <ul>
-                <li>"If a system forgets the parameters that caused a collision, it may suggest the same trajectory again"</li>
-                <li>Negative data prevents <strong>physical hardware damage</strong> — concrete, not abstract</li>
-                <li>But "human oversight is required to understand WHY the failure occurred"</li>
-              </ul>
-            </div>
-          </div>
-        </div>
-        <div class="highlight-quote">"Negative data is the boundary system that defines the safety, integrity, and efficiency of agentic exploration." — Huy</div>
-      </div>
-    </section>
-    <section class="slide" id="slide-24">
-      <div class="slide-content">
-        <h2 class="slide-title">Theme 3 — <strong>The Cracks in the Consensus</strong></h2>
-        <p class="slide-subtitle">Two students push back on the easy "always retain + always oversee" answer</p>
-        <div class="cards-grid">
-          <div class="card card-red">
-            <div class="card-header"><span class="icon">⚙️</span> Gyeongsu — Anti-Over-Oversight</div>
-            <div class="card-body">
-              <ul>
-                <li>Agrees with Iron Man (shortcut) and Captain America (integrity)</li>
-                <li>But <strong>rejects Hulk</strong>: "micromanaging the AI out of fear defeats the purpose"</li>
-                <li>"If we have to babysit the system at every single step, we lose all the benefits of automation"</li>
-                <li>A direct challenge to the dominant "human-in-every-loop" stance</li>
-              </ul>
-            </div>
-          </div>
-          <div class="card card-purple">
-            <div class="card-header"><span class="icon">🔍</span> Jaewhoon — The Definition Problem</div>
-            <div class="card-body">
-              <ul>
-                <li>"It depends on what we define as a 'failed experiment'"</li>
-                <li>Engineering reality: humans must <strong>analyze the failure first</strong>, THEN feed it to AI — "AI cannot find the missing point unless I type every fine detail"</li>
-                <li>And the lone deletion case: if AI absorbed <strong>wrong data into its weights</strong>, "it may be better to delete all memories, reset, and re-learn"</li>
-              </ul>
-            </div>
-          </div>
-          <div class="card card-blue">
-            <div class="card-header"><span class="icon">💎</span> Seher — Why Freezing Labels Fails (recap)</div>
-            <div class="card-body">
-              <ul>
-                <li>Classifying a failure at storage time freezes interpretation "at the worst possible moment — when you understand the least"</li>
-                <li>Chatbot example: suppressed "frustrating" conversations were later the most valuable signal</li>
-                <li><strong>"Don't archive failures. Version them."</strong></li>
-              </ul>
-            </div>
-          </div>
-        </div>
-        <div class="highlight-quote">"Babysitting the system at every step loses all the benefits of automation." — Gyeongsu, vs the Hulk majority</div>
-      </div>
-    </section>
-    <section class="slide" id="slide-25">
       <div class="slide-content">
         <h2 class="slide-title">How This Connects to <strong>Today's Practice</strong></h2>
         <p class="slide-subtitle">Multi-agent systems make Week 12's questions concrete</p>
@@ -1312,10 +1235,10 @@ if st.button("▶️ Run Team", disabled=not topic):
             <div class="card-header"><span class="icon">🎯</span> Leadership Has Concrete Decisions</div>
             <div class="card-body">
               <ul>
-                <li>Memory policy (Margareth's structured storage)</li>
-                <li>Distillation policy (Yadanar's lessons-not-logs)</li>
-                <li>Revisit cadence (Seher's living records)</li>
-                <li><strong>Checkpoint placement</strong> (Gyeongsu vs Hulk: oversee every step, or only key ones?)</li>
+                <li>Memory policy (Firman's logs + versioning + retrieval)</li>
+                <li>Diagnosis policy (Batool: label WHY it failed before the AI learns from it)</li>
+                <li>Revisit cadence (Rustam: a failure under one condition may be insight under another)</li>
+                <li><strong>Checkpoint placement</strong> (Khine vs Hulk: update the rules, or check every fix?)</li>
                 <li>These ARE leadership decisions — not "soft" management</li>
               </ul>
             </div>
@@ -1323,7 +1246,7 @@ if st.button("▶️ Run Team", disabled=not topic):
         </div>
       </div>
     </section>
-    <section class="slide" id="slide-26">
+    <section class="slide" id="slide-24">
       <div class="slide-content">
         <h2 class="slide-title">Activity — <strong>Design Your Team's Memory Policy</strong></h2>
         <p class="slide-subtitle">10 minutes — pair work</p>
@@ -1364,15 +1287,15 @@ if st.button("▶️ Run Team", disabled=not topic):
         </div>
       </div>
     </section>
-    <section class="slide" id="slide-27">
+    <section class="slide" id="slide-25">
       <div class="slide-content">
         <h2 class="slide-title">🗣️ <strong>Week 13 Discussion Questions</strong> (UST LMS)</h2>
         <div class="highlight-quote">Visit: <strong>UST LMS → Class → Discussion</strong></div>
         <p class="slide-text">1. In today's 2-agent practice, the Reviewer's critique often shaped Round 3 more than the original topic. Now imagine <strong>scaling to 10 agents</strong> — what would you do differently when one agent's output strongly biases all the others? Connect to Week 12's echo chamber concerns.</p>
-        <p class="slide-text">2. Gyeongsu argued that "babysitting the system at every step loses all the benefits of automation," while the Hulk majority insists on human oversight at each step. After running your 2-agent team today, <strong>where exactly would YOU put the human checkpoint</strong> — every turn, only the final output, or only on disagreement? Defend your choice.</p>
+        <p class="slide-text">2. Khine argued that "checking every AI correction by hand would remove the whole point" — oversight should mean updating the protocols, not babysitting each fix. After running your 2-agent team today, <strong>where exactly would YOU put the human checkpoint</strong> — every turn, only the final output, or only on disagreement? Defend your choice.</p>
       </div>
     </section>
-    <section class="slide" id="slide-28">
+    <section class="slide" id="slide-26">
       <div class="slide-content">
         <h2 class="slide-title">Want to Learn More?</h2>
         <p class="slide-text">Multi-Agent Frameworks</p>
@@ -1390,7 +1313,7 @@ if st.button("▶️ Run Team", disabled=not topic):
         <a href="https://anthropic.skilljar.com/introduction-to-model-context-protocol" target="_blank" class="reference-link">🎓 Introduction to Model Context Protocol</a>
       </div>
     </section>
-    <section class="slide" id="slide-29">
+    <section class="slide" id="slide-27">
       <div class="slide-content">
         <h2 class="slide-title">Wrap-Up of <strong>Week 13</strong></h2>
         <div class="cards-grid">
@@ -1414,7 +1337,7 @@ if st.button("▶️ Run Team", disabled=not topic):
             <div class="card-header"><span class="icon">🗣️</span> Discussion</div>
             <div class="card-body">
               <ul>
-                <li>Week 12 review (14 responses): near-universal yes (backed by nuclear OEF + robotics); reframers shift to HOW; first cracks appear (Gyeongsu anti-oversight, Jaewhoon's definition + deletion case); today's team makes the leadership question — where to put the human checkpoint — concrete</li>
+                <li>Week 12 review (9 responses): unanimous yes — negative data is an asset (RL/Mario, logs + versioning); diagnose failures before learning from them (Batool), never auto-prune (Rustam), oversight = updating rules not babysitting (Khine); today's team makes the leadership question — where to put the human checkpoint — concrete</li>
               </ul>
             </div>
           </div>
@@ -1444,7 +1367,7 @@ if st.button("▶️ Run Team", disabled=not topic):
         <a class="nav-link" onclick="goToSlide(1)">Intro</a>
         <a class="nav-link" onclick="goToSlide(3)">Lecture</a>
         <a class="nav-link" onclick="goToSlide(13)">Practice</a>
-        <a class="nav-link" onclick="goToSlide(20)">Discussion</a>
+        <a class="nav-link" onclick="goToSlide(21)">Discussion</a>
       </div>
     </div>
   </nav>
@@ -1452,7 +1375,7 @@ if st.button("▶️ Run Team", disabled=not topic):
   <script>
     const pres = document.getElementById('presentation');
     const pageInput = document.getElementById('pageInput');
-    const totalSlides = 29;
+    const totalSlides = 27;
     let currentSlide = 1;
 
     // Modal logic

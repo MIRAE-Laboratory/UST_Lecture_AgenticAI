@@ -268,10 +268,9 @@ sequenceDiagram
   - **Proposer** revises addressing the critique
   - UI shows all 3 turns + final hypothesis
 
-- card(green, 📁): Files
-  - `team.py` — role definitions + orchestrator
-  - `app.py` — append "👥 Research Team" section
-  - Reuses `llm_call` from `evaluator.py` (Week 10)
+- card(green, 📁): Standalone Project — `practices/week13/`
+  - `team.py` — `llm_call` + role definitions + orchestrator (self-contained)
+  - `app.py` — a complete Streamlit app (no code from earlier weeks needed)
 
 - card(orange, ⚡): Why This Setup?
   - Concrete role distinction (creative vs rigorous)
@@ -286,8 +285,11 @@ sequenceDiagram
 - subtitle: Two distinct system prompts — that's what makes them different
 
 ```python
-# team.py
-from evaluator import llm_call   # reuse from Week 10
+# team.py — standalone: no imports from earlier weeks
+def llm_call(client, model, prompt):
+    """Minimal LLM wrapper."""
+    return client.models.generate_content(model=model, contents=prompt).text
+
 
 ROLES = {
     "proposer": {
@@ -384,17 +386,22 @@ def role_play_simulation(client, model, topic):
 
 ## Slide: Streamlit UI
 - type: practice
-- title: Step 4 — **Streamlit UI** (append to `app.py`)
+- title: Step 4 — **Streamlit UI** (`app.py`, standalone)
 - subtitle: Run the team, show all 3 rounds
 
 ```python
-# === Top of app.py — same client setup as Week 10/12 ===
-# (load_dotenv, genai.Client, model = os.environ.get("LLM_MODEL", "gemini-3.1-flash-lite"))
+# app.py — Run:  streamlit run app.py
+import os
+import streamlit as st
+from dotenv import load_dotenv
+from google import genai
 from team import ROLES, role_play_simulation
 
-# === Append at the bottom ===
-st.divider()
-st.header("👥 Research Team — Proposer + Reviewer")
+load_dotenv()
+client = genai.Client(api_key=os.environ.get("GOOGLE_API_KEY"))
+model = os.environ.get("LLM_MODEL", "gemini-3.1-flash-lite")
+
+st.title("👥 Research Team — Proposer + Reviewer")
 
 topic = st.text_input(
     "Research topic",
@@ -433,7 +440,7 @@ if st.button("▶️ Run Team", disabled=not topic):
 3. - [ ] Add `role_play_simulation()` — verify all 3 turns appear in the log
 
 ### Stage 2 — UI
-4. - [ ] Append the Research Team section to `app.py`
+4. - [ ] Write `app.py` — the complete standalone app
 5. - [ ] Run with a topic from your own research field
 6. - [ ] Compare Round 1 vs Round 3 — did the revision actually improve?
 
@@ -444,7 +451,7 @@ if st.button("▶️ Run Team", disabled=not topic):
 
 ### Stage 4 — Bonus
 10. - [ ] Show ONLY the final hypothesis (collapse intermediate turns) — does the user trust it less without seeing the process?
-11. - [ ] Pair this with Week 10 evaluator — score the final hypothesis with the rubric
+11. - [ ] Score the final hypothesis with a simple rubric prompt (write your own `evaluate()` — one `llm_call` asking for a 1–10 score + reason)
 
 =====
 
@@ -460,100 +467,46 @@ if st.button("▶️ Run Team", disabled=not topic):
 ## Slide: Week 12 Discussion Recap
 - type: cards
 - title: Week 12 — **Should AI Remember Failed Experiments?**
-- subtitle: 14 responses — near-universal "yes", but the consensus starts to crack
+- subtitle: 9 responses — unanimous: keep the failures. Iron Man's first clean win
 
-- card(green, 📊): The Vote Pattern
-  - **All three (1,2,3)**: Huy, Manuella, Nazhiefah — **3**
-  - **Hulk only (3)**: Irfan, Hyunwoo, Ly — **3**
-  - **None / reframe**: Margareth, Yadanar, Seher — **3**
-  - **Iron Man + Hulk (1,3)**: DongYun — **1**
-  - **Cap + Hulk (2,3)**: Waad — **1**
-  - **Iron Man + Cap (1,2, anti-Hulk)**: Gyeongsu — **1**
-  - **Iron Man only (1)**: Tan — **1**
-  - **"It depends" (definition)**: Jaewhoon — **1**
+- card(green, 📊): The Vote
+  - **Iron Man — negative data is fuel (1)**: Najwa, Minh, Khine, Seong su, Batool
+  - **Iron Man + Hulk (1,3)**: Azzahra, Rustam
+  - **Hulk — retain, but verify (3)**: Qasim
+  - **All three (1,2,3)**: Firman — "they all agree: never delete"
 
-- card(blue, 🤝): The (Almost) Universal Yes
-  - 13/14 agree failed experiments should be retained in some form
-  - Backed by **real industry practice**: Waad (nuclear OEF), Hyunwoo (robotics safety)
-  - The disagreement is about **how to manage** — and now, **what even counts** as a failure
+- card(blue, 🤝): Where Everyone Converged
+  - **Nobody voted to forget** — negative data is a scientific asset, not waste
+  - Seong su: RL agents learned Mario *from* thousands of failures — failure IS the training signal
+  - Firman: production systems already do this — **logs + versioning + retrieval** (exactly last week's vector memory)
 
-- card(red, 🔥): The Cracks Appear
-  - **Gyeongsu** rejects Hulk: "babysitting the system defeats automation"
-  - **Jaewhoon**: "it depends what we define as 'failed experiment'" — and sometimes delete + reset is right
-  - Class moves from "should we?" → "how?" → "what counts, and who decides?"
+- card(red, 🔥): Three Insights Worth Keeping
+  - A failure must be **diagnosed before it is learned from**
+  - AI must not **auto-discard** "irrelevant" results
+  - Oversight means **updating the rules**, not checking every fix
 
 =====
 
-## Slide: Theme 1
+## Slide: Three Takeaways
 - type: cards
-- title: Theme 1 — **The Reframers**
-- subtitle: Beyond "remember or forget"
+- title: Three Takeaways from **Your Responses**
 
-- card(blue, 🗂️): Margareth — Structured Storage
-  - "Instead of storing everything in the AI's memory or context, maintain a structured history (DB, log) that can be queried"
-  - Example: Bayesian optimization — past data builds a model, not just recall
-  - **Selective storage AND structured use** of negative data
+- card(blue, 🏷️): Diagnose Before You Learn — Batool
+  - A failed PCR may mean a bad primer, **not** a bad hypothesis — technical error ≠ scientific signal
+  - Feed a mislabeled failure to the AI and it learns the **wrong lesson** confidently
+  - The human's job: label **WHY it failed** before it enters the memory
 
-- card(orange, 🔥): Yadanar — Lessons, Not Logs
-  - "AI should not just store failed experiments or erase them. It should learn from them."
-  - "You do not remember every time you got burned, but you learn not to touch fire"
-  - Transform raw failures into **abstracted principles**
+- card(orange, 🔀): Never Let AI Auto-Prune — Rustam
+  - "An experiment that fails under one set of conditions may provide useful insights under another"
+  - AI should **not decide on its own** which results are irrelevant to delete
+  - Keep the complete history; require human approval for high-risk recommendations
 
-- card(purple, 💎): Seher — Living Records
-  - The hidden flaw in "type failures before filing": classification at storage time freezes interpretation
-  - Chatbot example: frustrating conversations were filed as failures — actually the most valuable signal
-  - **Proposal**: store raw data + versioned interpretation layer that updates over time
+- card(purple, ⚙️): Oversight = Updating Rules, Not Babysitting — Khine
+  - A self-healing coating isn't "mentored" — it follows designed protocols
+  - "We don't check every scratch" — but **when a new kind of failure appears, we update the rules**
+  - The checkpoint belongs at the protocol level, not on every individual fix
 
-- highlight-quote: "Don't archive failures. Version them." — Seher
-
-=====
-
-## Slide: Theme 2
-- type: cards
-- title: Theme 2 — **Huy's Infrastructure + Industry Grounding**
-- subtitle: The "yes" is backed by how high-stakes fields already work
-
-- card(blue, 🏗️): Huy — Three Conditions for Useful Negative Data
-  - **Contextual metadata** — a failure log without parameters/conditions is noise, not signal
-  - **Temporal tagging** — a failed approach in one tech generation may be viable in the next
-  - **Shared infrastructure** — most negative data is locked in proprietary lab notebooks
-
-- card(green, ☢️): Waad — Nuclear Safety Already Does This
-  - "Every model, calculation, assumption, result — successful or not — is documented"
-  - **Operating Experience Feedback (OEF)**: a formal culture of preserving incidents, errors, near-misses
-  - "The goal is not to hide mistakes, but to understand them" — real-world proof of the "always retain" view
-
-- card(orange, 🤖): Hyunwoo — Robotics Safety
-  - "If a system forgets the parameters that caused a collision, it may suggest the same trajectory again"
-  - Negative data prevents **physical hardware damage** — concrete, not abstract
-  - But "human oversight is required to understand WHY the failure occurred"
-
-- highlight-quote: "Negative data is the boundary system that defines the safety, integrity, and efficiency of agentic exploration." — Huy
-
-=====
-
-## Slide: Theme 3
-- type: cards
-- title: Theme 3 — **The Cracks in the Consensus**
-- subtitle: Two students push back on the easy "always retain + always oversee" answer
-
-- card(red, ⚙️): Gyeongsu — Anti-Over-Oversight
-  - Agrees with Iron Man (shortcut) and Captain America (integrity)
-  - But **rejects Hulk**: "micromanaging the AI out of fear defeats the purpose"
-  - "If we have to babysit the system at every single step, we lose all the benefits of automation"
-  - A direct challenge to the dominant "human-in-every-loop" stance
-
-- card(purple, 🔍): Jaewhoon — The Definition Problem
-  - "It depends on what we define as a 'failed experiment'"
-  - Engineering reality: humans must **analyze the failure first**, THEN feed it to AI — "AI cannot find the missing point unless I type every fine detail"
-  - And the lone deletion case: if AI absorbed **wrong data into its weights**, "it may be better to delete all memories, reset, and re-learn"
-
-- card(blue, 💎): Seher — Why Freezing Labels Fails (recap)
-  - Classifying a failure at storage time freezes interpretation "at the worst possible moment — when you understand the least"
-  - Chatbot example: suppressed "frustrating" conversations were later the most valuable signal
-  - **"Don't archive failures. Version them."**
-
-- highlight-quote: "Babysitting the system at every step loses all the benefits of automation." — Gyeongsu, vs the Hulk majority
+- highlight-quote: "Scientific progress should not depend only on discovering what works, but also on systematically understanding why certain approaches fail." — Rustam
 
 =====
 
@@ -575,10 +528,10 @@ if st.button("▶️ Run Team", disabled=not topic):
   - That role is **you** — the human leader of the digital workforce
 
 - card(green, 🎯): Leadership Has Concrete Decisions
-  - Memory policy (Margareth's structured storage)
-  - Distillation policy (Yadanar's lessons-not-logs)
-  - Revisit cadence (Seher's living records)
-  - **Checkpoint placement** (Gyeongsu vs Hulk: oversee every step, or only key ones?)
+  - Memory policy (Firman's logs + versioning + retrieval)
+  - Diagnosis policy (Batool: label WHY it failed before the AI learns from it)
+  - Revisit cadence (Rustam: a failure under one condition may be insight under another)
+  - **Checkpoint placement** (Khine vs Hulk: update the rules, or check every fix?)
   - These ARE leadership decisions — not "soft" management
 
 =====
@@ -615,7 +568,7 @@ if st.button("▶️ Run Team", disabled=not topic):
 > Visit: **UST LMS → Class → Discussion**
 
 1. In today's 2-agent practice, the Reviewer's critique often shaped Round 3 more than the original topic. Now imagine **scaling to 10 agents** — what would you do differently when one agent's output strongly biases all the others? Connect to Week 12's echo chamber concerns.
-2. Gyeongsu argued that "babysitting the system at every step loses all the benefits of automation," while the Hulk majority insists on human oversight at each step. After running your 2-agent team today, **where exactly would YOU put the human checkpoint** — every turn, only the final output, or only on disagreement? Defend your choice.
+2. Khine argued that "checking every AI correction by hand would remove the whole point" — oversight should mean updating the protocols, not babysitting each fix. After running your 2-agent team today, **where exactly would YOU put the human checkpoint** — every turn, only the final output, or only on disagreement? Defend your choice.
 
 =====
 
@@ -652,6 +605,6 @@ Anthropic Free Online Courses
   - Built a **2-agent Proposer-Reviewer team** with `team.py`; 3-round pipeline (propose → critique → revise); same model, different system prompts → different roles in practice
 
 - card(orange, 🗣️): Discussion
-  - Week 12 review (14 responses): near-universal yes (backed by nuclear OEF + robotics); reframers shift to HOW; first cracks appear (Gyeongsu anti-oversight, Jaewhoon's definition + deletion case); today's team makes the leadership question — where to put the human checkpoint — concrete
+  - Week 12 review (9 responses): unanimous yes — negative data is an asset (RL/Mario, logs + versioning); diagnose failures before learning from them (Batool), never auto-prune (Rustam), oversight = updating rules not babysitting (Khine); today's team makes the leadership question — where to put the human checkpoint — concrete
 
 **Next week:** The brake pedal — **human in the loop**: approval checkpoints, audit logs, and stop buttons for the team you just built.
