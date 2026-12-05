@@ -13,16 +13,16 @@
 - subtitle: Lecture, Practice, and Discussion for Week 14
 
 - card(blue, 📖): 1. Lecture
-  - The autonomy spectrum — when humans must be in the loop
+  - The autonomy spectrum — **HITL vs HOTL**: approve first, or watch and intervene
   - Three checkpoint patterns: approval, review, intervention
   - Designing "Stop" buttons, audit logs, and approval UX
 
 - card(green, 💻): 2. Practice
-  - Add a **human approval gate** to the Week 13 team workflow
+  - Add a **human approval gate** (HITL) + an **on-the-loop mode with rollback** (HOTL)
   - Audit log + stop button + resume from checkpoint
 
 - card(orange, 🗣️): 3. Discussion
-  - Week 13 — Leadership of conflicting agents (12 responses)
+  - Week 13 — Leadership of conflicting agents (8 responses)
   - Course reflection + path forward
 
 =====
@@ -114,6 +114,31 @@ graph LR
   - You never see spam emails to approve their deletion
   - Mistakes happen (real mail in spam folder), but cost is low
   - Reviewing each one would defeat the entire purpose
+
+=====
+
+## Slide: HITL vs HOTL
+- type: cards
+- title: **HITL vs HOTL** — Approve First, or Watch and Intervene?
+- subtitle: The two most useful points on the spectrum, side by side
+
+- card(blue, 🛂): HITL — Human-IN-the-Loop
+  - The agent **stops and waits** — nothing happens without a human click
+  - Human is a **gate**: approval comes BEFORE the action
+  - Cost: every decision interrupts a human → doesn't scale to high volume
+  - Use when: **irreversible, high-stakes, or legally accountable** actions
+
+- card(green, 🛞): HOTL — Human-ON-the-Loop
+  - The agent **proceeds by default**; the human monitors and can intervene
+  - Human is a **supervisor**: dashboards, alerts, stop buttons — attention only on exceptions
+  - Cost: a missed alert becomes an incident → needs good monitoring + **rollback**
+  - Use when: **frequent, reversible, time-sensitive** actions
+
+- card(orange, ⚖️): Choosing Between Them — Per Action, Not Per App
+  - Two questions: **Is it reversible? How often does it happen?**
+  - Rare + irreversible → HITL (approve first)
+  - Frequent + reversible → HOTL (watch, intervene on exception)
+  - Today's practice builds **both**: an approval gate (HITL) and an on-the-loop mode with rollback (HOTL)
 
 =====
 
@@ -268,7 +293,7 @@ graph LR
   - AI scans 1,000 X-rays overnight, flags 20 as suspicious (auto)
   - Radiologist reviews ONLY the 20 flagged ones the next morning (in the loop)
   - Final diagnosis decision = always human
-  - Yadanar's Week 13 example, applied at hospital scale
+  - The "flag → human reviews only the flagged" pattern, at hospital scale
 
 - card(green, 🔬): Lab Experiments (Your Field!)
   - AI suggests an experimental setup → you double-check before running
@@ -276,7 +301,7 @@ graph LR
   - If results look weird → you intervene (re-run, adjust, debug)
   - **All three checkpoint types in ONE workflow**
 
-- card(red, ⚛️): Nuclear Plant Operations (Waad's example)
+- card(red, ⚛️): Nuclear Plant Operations
   - Monitors run automatically, dashboards show health
   - Routine adjustments → automated
   - Anything affecting reactor → requires multiple human signoffs
@@ -286,10 +311,11 @@ graph LR
 
 ## Slide: Lecture Summary
 - type: cards
-- title: Lecture Summary — **HITL**
+- title: Lecture Summary — **HITL & HOTL**
 
 - card(blue, 🎚️): The Spectrum
   - Full manual ↔ in-the-loop ↔ on-the-loop ↔ over-the-loop ↔ full auto
+  - **HITL** = gate before the action; **HOTL** = monitor + rollback after
   - Pick a different point per action, not per system
 
 - card(green, ✋): Three Checkpoint Types
@@ -308,7 +334,7 @@ graph LR
 ## Slide: Practice
 - type: title
 - title: Part 2: **Practice**
-- subtitle: Add a Human Approval Gate to the Week 13 Team
+- subtitle: A Human Approval Gate (HITL) + an On-the-Loop Mode (HOTL)
 
 =====
 
@@ -322,10 +348,10 @@ graph LR
   - After the Reviewer critiques → **pause and ask the human**
   - "Should we revise based on this critique, or is the critique wrong?"
 
-- card(green, 📁): Files
-  - `hitl.py` — audit log + state machine (the "kitchen status board")
-  - `app.py` — add a new HITL section with 3 buttons (Approve / Reject / Stop)
-  - Reuses `team.py` from Week 13
+- card(green, 📁): Standalone Project — `practices/week14/`
+  - `team.py` — the Week 13 roles, **copied in** so this project runs alone
+  - `oversight.py` — audit log + state machine (the "kitchen status board")
+  - `app.py` — a complete Streamlit app: approval gate (HITL) + on-the-loop mode (HOTL)
 
 - card(orange, ⚡): Why THIS Specific Spot?
   - The critique → revise boundary is **short** but **high-value**
@@ -337,15 +363,16 @@ graph LR
 
 ## Slide: Audit Log
 - type: practice
-- title: Step 1 — **Audit Log Module** (`hitl.py`)
+- title: Step 1 — **Audit Log Module** (`oversight.py`)
 - subtitle: Append-only record of every action + decision
 
 ```python
-# hitl.py
+# oversight.py
 import json, time
 from pathlib import Path
 
-LOG_PATH = Path("hitl_audit.jsonl")
+# Anchor to this file's folder — works no matter where streamlit is launched from
+LOG_PATH = Path(__file__).parent / "audit.jsonl"
 
 
 def log_event(event_type, **fields):
@@ -373,11 +400,11 @@ def load_log(limit=50):
 
 ## Slide: Approval State Machine
 - type: practice
-- title: Step 2 — **Approval States** (`hitl.py`)
+- title: Step 2 — **Approval States** (`oversight.py`)
 - subtitle: Track where the flow is + what the user decided
 
 ```python
-# Add to hitl.py
+# Add to oversight.py
 from enum import Enum
 
 class FlowState(str, Enum):
@@ -411,19 +438,29 @@ def init_state():
 
 ## Slide: The Gated Workflow
 - type: practice
-- title: Step 3 — **UI: Gated Workflow** (append to `app.py`)
+- title: Step 3 — **UI: Gated Workflow** (`app.py`, standalone)
 - subtitle: Run Round 1+2 automatically; pause; resume after human decision
 
 ```python
+# app.py — Run:  streamlit run app.py
+import os, time
+import streamlit as st
+from dotenv import load_dotenv
+from google import genai
 from team import run_role
-from hitl import log_event, load_log, init_state, FlowState
+from oversight import log_event, load_log, init_state, FlowState
+
+load_dotenv()
+client = genai.Client(api_key=os.environ.get("GOOGLE_API_KEY"))
+model = os.environ.get("LLM_MODEL", "gemini-3.1-flash-lite")
 
 if "hitl" not in st.session_state:
     st.session_state.hitl = init_state()
 flow = st.session_state.hitl
 
-st.divider()
-st.header("🛂 HITL Team — Human Approval Gate")
+st.title("🛂 HITL Team — Human Approval Gate")
+
+hotl_mode = st.toggle("🛞 On-the-loop mode — auto-approve, intervene only if needed")
 
 topic = st.text_input("Research topic", value=flow["topic"], key="hitl_topic")
 
@@ -452,7 +489,13 @@ if flow["state"] == FlowState.IDLE:
 - subtitle: Show proposal + critique, wait for human decision
 
 ```python
-# === Stage B: Show critique, wait for human decision ===
+# === Stage B': HOTL — proceed by default, log it, human intervenes later ===
+if flow["state"] == FlowState.CRITIQUED and hotl_mode:
+    log_event("decision", choice="auto_approve", mode="hotl")
+    flow["state"] = FlowState.APPROVED_REVISION
+    st.rerun()
+
+# === Stage B: HITL — show critique, wait for human decision ===
 if flow["state"] == FlowState.CRITIQUED:
     st.subheader("🟦 Proposal")
     st.write(flow["proposal"])
@@ -484,6 +527,11 @@ if flow["state"] == FlowState.CRITIQUED:
   - **Reject**: critique is wrong, stop here (or restart)
   - **Stop**: I'm done, save the audit trail and exit cleanly
 
+- card(yellow, 🛞): The HOTL Branch (Stage B')
+  - With the toggle ON, the gate doesn't wait — it **auto-approves and logs it**
+  - The human's control moves from "approve first" to "**rollback after**" (next step)
+  - Reversible step + full audit trail = safe to run on-the-loop
+
 =====
 
 ## Slide: Resume + Final + Log View
@@ -507,6 +555,13 @@ if flow["state"] in (FlowState.REVISED, FlowState.REJECTED, FlowState.STOPPED):
     st.subheader(f"Final state: {flow['state'].value}")
     if flow["revision"]:
         st.success(flow["revision"])
+    # HOTL intervention: the human can roll back AFTER the auto-approved action
+    if flow["state"] == FlowState.REVISED:
+        if st.button("↩️ Rollback — return to the gate and decide manually"):
+            log_event("rollback", from_state=str(flow["state"]))
+            flow["revision"] = ""
+            flow["state"] = FlowState.CRITIQUED
+            st.rerun()
     if st.button("🔄 New Run"):
         st.session_state.hitl = init_state()
         st.rerun()
@@ -525,19 +580,24 @@ with st.expander("📓 Audit Log (recent 50 events)"):
   - Each button click changes state + calls `st.rerun()`
   - For multi-session resume, swap `session_state` for a database — same pattern
 
+- card(yellow, ↩️): Rollback = HOTL's Safety Net
+  - In HOTL mode the action already ran — intervention means **undo + re-decide**
+  - This only works because the step is reversible and every event is in the audit log
+  - Irreversible steps (send, publish) must stay HITL — no rollback exists for those
+
 =====
 
 ## Slide: Practice Checklist
 - type: card-single
 - title: ✅ **Week 14 Practice Checklist**
 
-### Stage 1 — Build the HITL Module
-1. - [ ] Create `hitl.py` with `log_event()`, `load_log()`, `FlowState`, `init_state()`
-2. - [ ] Test logging by calling `log_event("test", x=1)` → check `hitl_audit.jsonl` was created
+### Stage 1 — Build the Oversight Module
+1. - [ ] Create `oversight.py` with `log_event()`, `load_log()`, `FlowState`, `init_state()`
+2. - [ ] Test logging by calling `log_event("test", x=1)` → check `audit.jsonl` was created
 3. - [ ] Make sure the file appends (run twice — should have 2 lines)
 
 ### Stage 2 — Wire the Gated UI
-4. - [ ] Append the HITL section to `app.py` (Steps 3, 4, 5 above)
+4. - [ ] Write `app.py` — the complete standalone app (Steps 3, 4, 5 above)
 5. - [ ] Run end-to-end: enter topic → see proposal + critique → click Approve → see revision
 6. - [ ] Open the audit log expander — are all events recorded?
 
@@ -546,9 +606,14 @@ with st.expander("📓 Audit Log (recent 50 events)"):
 8. - [ ] Run again, click **Reject** → does the flow stop cleanly without running Round 3?
 9. - [ ] Run again, click **Stop** mid-flow → does the audit log capture the stop event?
 
-### Stage 4 — Reflect
-10. - [ ] Look at your audit log after 3-4 runs. Could you reconstruct what happened without your memory?
-11. - [ ] Where else in your capstone (Week 12 + 13) would an approval gate matter most? Why?
+### Stage 4 — HOTL Mode
+10. - [ ] Turn ON 🛞 on-the-loop mode → the gate auto-approves; check the `auto_approve` event in the log
+11. - [ ] Click **↩️ Rollback** on a revision → you're back at the gate; decide manually this time
+12. - [ ] Compare the two audit trails: HITL run vs HOTL run — which is longer? which was faster?
+
+### Stage 5 — Reflect
+13. - [ ] Look at your audit log after 3-4 runs. Could you reconstruct what happened without your memory?
+14. - [ ] In YOUR capstone: which actions deserve HITL (approve first), and which HOTL (watch + rollback)? Why?
 
 =====
 
@@ -564,77 +629,47 @@ with st.expander("📓 Audit Log (recent 50 events)"):
 ## Slide: Week 13 Discussion Recap
 - type: cards
 - title: Week 13 — **Leadership of Conflicting Agents**
-- subtitle: 12 responses — the class is now responding to each other, not just to the personas
+- subtitle: 8 responses — the class converged on a routing pattern, then three students went further
 
-- card(green, 📊): The Vote Pattern
-  - **None / new framework**: Huy, Seher — **2** (the architects)
-  - **Hulk only (3)**: Yadanar, Hyunwoo — **2**
-  - **Cap + Hulk (2,3)**: Manuella, Waad — **2**
-  - **Iron Man + Hulk (1,3)**: DongYun, Irfan — **2**
-  - **All three (1,2,3)**: Minh — **1**
-  - **Mostly Iron Man, pushes back on hierarchy**: Margareth — **1**
-  - **Hulk-leaning, moderate**: Ly, Rupam — **2**
+- card(green, 📊): The Vote
+  - **Iron Man — delegate to a Reviewer Agent (1)**: Minh
+  - **Hulk — verify at every intersection (3)**: Qasim
+  - **Cap, modified (2)**: Khine · **1+2**: Seong su · **1+3**: Azzahra
+  - **Reframed the question**: Jemal, Najwa, Rustam
 
-- card(blue, 🆕): What's New This Week
-  - **Students respond to each other** — Seher critiques Huy's framework; Waad critiques both
-  - The discussion has become a multi-round dialogue
-  - The class is evolving into a real intellectual community
+- card(blue, 🤝): The Routing Pattern (Khine, Azzahra, Jemal)
+  - Agents handle the **routine** work and log minor conflicts
+  - A real conflict **auto-escalates to a named human** — with both sides' sources
+  - Humans check the **critical** steps, not every step
+  - "Use the tools, but keep the responsibility human" — Khine
 
-- card(red, 🔥): The Real Debate Now
-  - It's not Iron Man vs Cap vs Hulk anymore
-  - It's **Huy's Tripartite** vs **Seher's Evolutionary** vs **Waad's Reversibility Constraint**
-  - Three serious architectural proposals from your classmates
+- card(red, 🔥): Three Insights Worth Keeping
+  - Conflict between agents is **signal, not noise**
+  - Don't average a disagreement away — **escalate it with evidence**
+  - Audit the **designers and their assumptions**, not just the outputs
 
 =====
 
-## Slide: Theme 1
+## Slide: Three Takeaways
 - type: cards
-- title: Theme 1 — **The Two Architectures: Huy vs Seher**
-- subtitle: The most sophisticated proposals — and where they disagree
+- title: Three Takeaways from **Your Responses**
 
-- card(blue, 🏛️): Huy — Tripartite Orchestration
-  - **Layer 1**: pre-specified objective hierarchy (cost vs security vs ... decided upfront)
-  - **Layer 2**: tiered escalation (severity + irreversibility → auto / orchestrator / human)
-  - **Layer 3**: hard split — **coordination conflicts** (algorithmic) vs **epistemic conflicts** (must go to humans)
-  - Director's job: design the constitution, not arbitrate every dispute
+- card(blue, 🔬): Conflict Is a Diagnostic — Jemal
+  - Two agents disagree on CO₂ uptake? Maybe one source used TGA, the other mass gain — **a real methodological difference**
+  - Iron Man's master AI would compress that into one number and erase it; Hulk's overrides at every turn cause **alert fatigue**
+  - A good lab head: let agents settle minor issues, escalate data/method disputes to one named person, and **spot-check even agreed outputs** — similar models share blind spots
 
-- card(orange, 🌱): Seher — Evolutionary Conflict Governance
-  - Huy's framework "assumes it is correctly designed from the start"
-  - But "the most dangerous conflicts are precisely the ones nobody predicted"
-  - **Proposal**: every conflict logged; recurring conflicts auto-flag for governance update
-  - Humans are **architects of evolving rules**, not arbitrators of daily conflicts
+- card(orange, ⚖️): Can an Agent Govern Agents? — Minh vs Seong su
+  - Minh (lone Iron Man): delegate governance to a **top Reviewer Agent** with structured voting/scoring — fast and objective
+  - Seong su's counter: today's agents **follow the user's direction**; they don't independently challenge intent
+  - A Reviewer Agent can rank options, but goal-setting and the final call stay human
 
-- card(green, 🤝): The Real Disagreement
-  - Huy: get the framework right upfront → operations run smoothly
-  - Seher: no framework is right upfront → build one that **rewrites itself**
-  - Same goal (scalable + safe), opposite epistemology (designed vs evolved)
+- card(purple, 🧭): Audit the Designers — Rustam
+  - Human standards of right/wrong are not fixed — they evolve across generations and cultures
+  - So oversight must examine **the intentions and assumptions behind the system**, not merely its outputs
+  - Is there an "SI unit" for truth? Probably not — so **governance itself must be continuously re-evaluated**, never frozen
 
-- highlight-quote: "This approach builds a constitution that rewrites itself when reality proves it incomplete." — Seher
-
-=====
-
-## Slide: Theme 2
-- type: cards
-- title: Theme 2 — **Waad's Reversibility Constraint**
-- subtitle: The nuclear-safety counter to both architectures
-
-- card(blue, ☢️): The Field Argument
-  - Both Huy and Seher "assume governance failures are recoverable"
-  - In nuclear: "some autonomous errors may lead to irreversible consequences"
-  - Therefore: defense-in-depth, conservative decision-making, strong human authority on high-consequence calls
-
-- card(red, ⏸️): The Added Constraint
-  - "Not every conflict should be optimized for speed or efficiency"
-  - **Some decisions must intentionally remain slow, conservative, human-centered**
-  - Safety, accountability, public trust > operational velocity in high-stakes domains
-
-- card(orange, 🌐): Why This Matters Beyond Nuclear
-  - Medical (Yadanar's tumor diagnosis example)
-  - Robotics (Hyunwoo's collision parameters)
-  - Any domain where rollback isn't possible
-  - **Architectures should encode irreversibility as a first-class concept**
-
-- highlight-quote: "The goal is not to eliminate human involvement, but to ensure that automation enhances human judgment rather than replaces it." — Waad
+- highlight-quote: "Our responsibility is not to assume that humans are always right and AI must simply follow us, but to create a system where both human decisions and AI-generated conclusions can be questioned." — Rustam
 
 =====
 
@@ -643,21 +678,21 @@ with st.expander("📓 Audit Log (recent 50 events)"):
 - title: How This Connects to **Today's Practice**
 - subtitle: The approval gate IS where the architectures meet code
 
-- card(blue, 🛂): Huy's Tripartite, In Three Buttons
-  - **Approve**: this is a coordination call → automatic (orchestrator-mediated)
-  - **Reject**: this is an epistemic disagreement → human judgment overrides
-  - **Stop**: this is irreversibility kicking in → halt cleanly
-  - Your 3 buttons are a tiny instance of Huy's tiered escalation
+- card(blue, 🛂): Jemal's Escalation Routing, In Three Buttons
+  - **Approve**: a minor/routine call → let the agents proceed
+  - **Reject**: a real data/method disagreement → the named human decides, with both sides in view
+  - **Stop**: irreversibility kicking in → halt cleanly
+  - Your 3 buttons are a tiny instance of the class's routing pattern
 
-- card(orange, 🌱): Seher's Evolution, In the Audit Log
-  - Every approval / rejection / stop is logged with context
-  - When you see "I rejected the same kind of critique 5 times this week" → that's a signal to UPDATE the Reviewer's prompt
-  - The audit log enables Seher's "rewrites itself" pattern
+- card(orange, 🧭): Rustam's Audit, In the Audit Log
+  - The log records YOUR decisions too — not just the agents'
+  - "I rejected the same kind of critique 5 times this week" → time to question your own rubric, or update the Reviewer's prompt
+  - Auditing the designer's assumptions, made concrete
 
-- card(red, ⏸️): Waad's Reversibility, In the Stop Button
-  - The stop button is a checkpoint that preserves state — you can't lose work
-  - For irreversible actions (e.g., publishing, sending), you'd put approval BEFORE the action, not after
-  - Apply per-action — exactly Waad's "conservative for high-consequence"
+- card(red, ⏸️): Khine's Critical Checkpoints, In the Stop Button
+  - Check the critical steps, not every step — the gate sits only where it matters
+  - For irreversible actions (publishing, sending), put approval BEFORE the action, not after
+  - The stop button preserves state, so a conservative halt costs nothing
 
 =====
 
@@ -750,9 +785,9 @@ Anthropic Free Online Courses
   - Autonomy spectrum (manual ↔ auto); three checkpoint types (approval / review / intervention); stop buttons need checkpoint-aware + state-preserving + auditable design; audit log captures what / when / by whom / decision
 
 - card(green, 💻): Practice
-  - Added a **human approval gate** to the Week 13 team: after critique, user clicks Approve / Reject / Stop, with a note channel; audit log records every event in JSONL
+  - Built a **human approval gate** (HITL: Approve / Reject / Stop with a note channel) plus an **on-the-loop mode** (HOTL: auto-approve + rollback); audit log records every event in JSONL
 
 - card(orange, 🗣️): Discussion
-  - Week 13 (12 responses): Huy's Tripartite vs Seher's Evolutionary vs Waad's Reversibility — the class debating at the level of architectures; today's three-button gate is a tiny instance of these frameworks
+  - Week 13 (8 responses): the routing pattern (routine → agents, conflicts → a named human with evidence, critical steps checked); conflict as diagnostic signal (Jemal), Reviewer-Agent governance vs human final call (Minh vs Seong su), audit the designers (Rustam); today's three-button gate is a tiny instance of these frameworks
 
 **Next week:** Your tools stop being yours alone — **MCP**: one open standard so the agent you built plugs into everyone else's, and the trust question that comes with it.
