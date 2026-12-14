@@ -350,7 +350,7 @@ def current_time() -> str:
 
 
 @mcp.tool()
-def word_count(text: str) -> dict:
+def word_count(text: str) -> dict[str, int]:
     """Count words and characters in a piece of text.
 
     Args:
@@ -369,7 +369,7 @@ if __name__ == "__main__":
 
 - card(yellow, 💡): How `@mcp.tool()` Works
   - The decorator reads your function's name, docstring, and type hints
-  - It builds the MCP tool schema automatically — no JSON writing
+  - It builds the MCP tool schema automatically — no JSON writing; a precise return hint (`dict[str, int]`, not bare `dict`) is what gives the client typed `structured_content`
   - Any MCP-compatible client can now discover and call these tools
   - ⚠️ The **docstring is shipped to the model**, exactly like a Week 4 tool description. Write it for the agent, not for yourself
   - For a server other machines reach, run it over HTTP instead: `mcp run server.py --transport streamable-http`
@@ -451,8 +451,8 @@ python client.py
 
 - card(blue, 📺): Expected Output
   - `Available tools: ['current_time', 'word_count']`
-  - `Time: 2026-05-22T15:30:42.123456`
-  - `Word count: {"words": 3, "chars": 15, "lines": 1}`
+  - `Time: {'result': '2026-12-21T15:30:42.123456'}` — a plain return is wrapped in `result`
+  - `Word count: {'words': 3, 'chars': 15, 'lines': 1}`
 
 - card(green, 🎯): What You Just Demonstrated
   - The client **never imported** your server's code

@@ -1040,7 +1040,7 @@ def current_time() -&gt; str:
 
 
 @mcp.tool()
-def word_count(text: str) -&gt; dict:
+def word_count(text: str) -&gt; dict[str, int]:
     """Count words and characters in a piece of text.
 
     Args:
@@ -1061,7 +1061,7 @@ if __name__ == "__main__":
             <div class="card-body">
               <ul>
                 <li>The decorator reads your function's name, docstring, and type hints</li>
-                <li>It builds the MCP tool schema automatically — no JSON writing</li>
+                <li>It builds the MCP tool schema automatically — no JSON writing; a precise return hint (<code class="inline-code">dict[str, int]</code>, not bare <code class="inline-code">dict</code>) is what gives the client typed <code class="inline-code">structured_content</code></li>
                 <li>Any MCP-compatible client can now discover and call these tools</li>
                 <li>⚠️ The <strong>docstring is shipped to the model</strong>, exactly like a Week 4 tool description. Write it for the agent, not for yourself</li>
                 <li>For a server other machines reach, run it over HTTP instead: <code class="inline-code">mcp run server.py --transport streamable-http</code></li>
@@ -1157,8 +1157,8 @@ python client.py</code></pre>
             <div class="card-body">
               <ul>
                 <li><code class="inline-code">Available tools: ['current_time', 'word_count']</code></li>
-                <li><code class="inline-code">Time: 2026-05-22T15:30:42.123456</code></li>
-                <li><code class="inline-code">Word count: {"words": 3, "chars": 15, "lines": 1}</code></li>
+                <li><code class="inline-code">Time: {'result': '2026-12-21T15:30:42.123456'}</code> — a plain return is wrapped in <code class="inline-code">result</code></li>
+                <li><code class="inline-code">Word count: {'words': 3, 'chars': 15, 'lines': 1}</code></li>
               </ul>
             </div>
           </div>
