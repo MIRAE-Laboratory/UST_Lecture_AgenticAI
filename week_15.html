@@ -1101,6 +1101,16 @@ mcp dev server.py
               </ul>
             </div>
           </div>
+          <div class="card card-orange">
+            <div class="card-header"><span class="icon">🛠️</span> Windows — <code class="inline-code">npx not found</code></div>
+            <div class="card-body">
+              <ul>
+                <li>If <code class="inline-code">mcp dev</code> reports <code class="inline-code">npx not found</code>, install Node.js LTS in PowerShell: <code class="inline-code">winget install OpenJS.NodeJS.LTS</code></li>
+                <li>Restart VS Code, then verify in a new terminal: <code class="inline-code">node --version</code> and <code class="inline-code">npx.cmd --version</code></li>
+                <li>In the folder containing <code class="inline-code">server.py</code>, retry <code class="inline-code">mcp dev server.py</code>; if <code class="inline-code">npx.cmd</code> is still not found, check the Node.js installation and system PATH</li>
+              </ul>
+            </div>
+          </div>
         </div>
       </div>
     </section>

@@ -399,6 +399,11 @@ mcp dev server.py
   - `word_count(text="hello world")` returns `{"words": 2, "chars": 11, ...}`
   - If yes → your server is correct, move to the client
 
+- card(orange, 🛠️): Windows — `npx not found`
+  - If `mcp dev` reports `npx not found`, install Node.js LTS in PowerShell: `winget install OpenJS.NodeJS.LTS`
+  - Restart VS Code, then verify in a new terminal: `node --version` and `npx.cmd --version`
+  - In the folder containing `server.py`, retry `mcp dev server.py`; if `npx.cmd` is still not found, check the Node.js installation and system PATH
+
 =====
 
 ## Slide: Tiny Client
