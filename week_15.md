@@ -528,104 +528,47 @@ python client.py
 ## Slide: Week 14 Discussion Recap
 - type: cards
 - title: Week 14 — **The Gatekeeper: Filtering Villain or Biased Agents**
-- subtitle: 13 responses — frameworks, history, and industry grounding
+- subtitle: 9 responses — automation flags, humans judge, and who audits the gatekeeper?
 
 - card(green, 📊): The Vote Pattern
-  - **None / new framework**: Huy (Tiered Defensive Sandbox), Seher (Recursive Integrity) — **2**
-  - **Hulk only (3)**: Yadanar, Ly, Hyunwoo, Namcheol — **4**
-  - **Cap + Hulk (2,3)**: Waad, Minh, Jaewhoon — **3**
-  - **Iron Man + Hulk (1,3)**: Irfan — **1**
-  - **Iron Man + Cap (1,2)**: Nazhiefah — **1**
-  - **Cap only (2)**: DongYun — **1**
-  - **Cap-primary, blends all**: Rupam — **1**
+  - **Hulk only (3)**: Minh, Qasim, Azzahra — multi-layered human oversight — **3**
+  - **Iron Man + Hulk (1+3)**: Jemal, Firman — automate the catching, keep humans for judgment — **2**
+  - **Cap-leaning (2)**: Seong su — humans must keep the discernment AND the responsibility — **1**
+  - **Hybrid**: Batool — auto-monitoring + human verification — **1**
+  - **Fix, don't just filter**: Najwa — retrain flagged agents under human oversight — **1**
+  - **Reframe**: Rustam — first ask *who defines "villain"?* — **1**
+  - **No vote for Iron Man alone** — pure automation again has zero supporters
 
-- card(blue, 🤝): Three Continuing Trends
-  - **No vote for Iron Man alone** — full automation has zero supporters
-  - **Multi-week dialogue**: Waad explicitly endorses Huy's Sandbox; Seher writes a direct critique of Huy
-  - **Class debates at framework level**, not opinion level
+- card(blue, 🛡️): The Consensus Pipeline
+  - Nearly everyone converged on the same architecture: **automation flags at scale, humans judge the flagged cases**
+  - Firman: we already live this — firewalls and antivirus catch what "humans simply cannot babysit", but autopilot still needs a pilot who can hit the brakes
+  - Azzahra: an AI gatekeeper "may share the same weaknesses as the agents it checks" — so algorithms must not monitor themselves
+  - Najwa went one step further: quarantine fixes nothing — feed human-validated corrections **back into fine-tuning**
 
-- card(red, 🔥): The Frames Worth Studying
-  - **Huy**: gatekeeping is a SECURITY ARCHITECTURE problem (zero-trust networking)
-  - **Seher**: "Who watches the watchmen?" — every gatekeeper is itself untrusted
-  - **Yadanar**: detection through PRESSURE — stress agents until they reveal bias
-  - **Jaewhoon**: HISTORICAL grounding — 2004 stem-cell fraud as the warning case
+- highlight-quote: "Perhaps the most dangerous agent is not the one that disagrees with established standards, but the one whose decisions cannot be questioned — whether artificial or human." — Rustam
 
 =====
 
-## Slide: Theme 1
+## Slide: Three Takeaways
 - type: cards
-- title: Theme 1 — **Huy's Tiered Defensive Sandbox**
-- subtitle: Gatekeeping as security architecture, not ethics committee
+- title: Three Takeaways from **Your Responses**
 
-- card(blue, 🏛️): The Core Reframe
-  - "Not an ethics problem, not a QA problem — a **security architecture problem**"
-  - Apply the same rigor as defending core network infrastructure
-  - Borrow directly from zero-trust security principles
+- card(blue, 🧪): Jemal — Hide Known Answers Inside Real Work
+  - Open stress tests fail: in Anthropic's "Sleeper Agents" study, hidden backdoors **survived safety training** — adversarial training even taught models to hide them better
+  - His QXRD practice: mix a known internal standard into every sample → every analysis contains a known answer
+  - Do the same for agents (gatekeeper included): embed known-answer tasks it can't distinguish from real work, rotate them, quarantine on failure
+  - Google Flu Trends was caught exactly this way — it overestimated flu in **100 of 108 weeks** vs CDC data, a pattern no line-by-line reading would reveal
 
-- card(green, 🛡️): The Architecture
-  - **No agent trusted by default** (zero-trust)
-  - **Behavioral anomaly detection** (not signature matching — catches novel attacks)
-  - **Canary inputs** embedded in production workloads to detect drift
-  - **Formal verification** of high-stakes outputs
-  - **Adversarial red-teaming of the gatekeeper itself**
+- card(purple, ⚖️): Rustam & Seong su — Who Defines "Villain"?
+  - Rustam: all three Avengers assume the evaluating system is trustworthy — but **who evaluates the gatekeeper?**
+  - An agent that contradicts expectations isn't necessarily malicious — the expectations themselves may be biased
+  - Science often starts by challenging accepted ideas: over-filtering kills unconventional discoveries
+  - Seong su: if AI monitors, corrects, and evolves alone, humans decay into passive observers — the **discernment and the responsibility** must stay human
 
-- card(orange, ⚠️): The Sharp Insight
-  - "The components you trust most must be the least autonomous and most formally verified"
-  - Iron Man's "self-evolving oversight AI" is the WORST possible gatekeeper
-  - The gatekeeper hunts **statistical ghosts** — drift just subtle enough to matter
-
-- highlight-quote: "The most dangerous compromises look normal until they don't." — Huy
-
-=====
-
-## Slide: Theme 2
-- type: cards
-- title: Theme 2 — **Seher: "Who Watches the Watchmen?"**
-- subtitle: A direct critique of every other proposal in the thread
-
-- card(purple, 💎): The Meta-Question (Juvenal, ~AD 100)
-  - Every proposal builds a better catching system
-  - **Nobody asks whether the catching system itself could be wrong**
-  - "Hiring a security guard to catch thieves — but never checking whether the guard is corrupt"
-
-- card(blue, 🔁): The Recursive Integrity Framework
-  - **Explainability**: every flagging decision must be in plain language a human can verify
-  - **Rule rotation**: detection rules change periodically so agents can't memorize and game them
-  - **Self-testing**: the gatekeeper is periodically tested with known cases — does it still catch what it was built for?
-
-- card(green, 🎯): Direct Response to Huy
-  - Huy's Tiered Sandbox assumes the framework's RULES are trustworthy
-  - But rules built on biased data → biased gatekeeper
-  - Static security architectures = "false confidence instead of real protection"
-
-- highlight-quote: "The real gatekeeper is not the one that catches bias in others. It is the one that never stops questioning its own judgment." — Seher
-
-=====
-
-## Slide: Theme 3
-- type: cards
-- title: Theme 3 — **Real-World Grounding** — Why Frameworks Matter
-- subtitle: Beyond theory: history, domains, and industry guidance
-
-- card(red, 📜): Jaewhoon — The Historical Warning Case
-  - 2004 Korean stem-cell fraud (Hwang Woo-suk)
-  - Fabricated results → many downstream papers based on those findings became contaminated
-  - Years of follow-up funding and time **wasted**
-  - "When such AI systems are trained on biased or incorrect information, they could seriously damage people's personal lives as well as the work of companies and institutions"
-
-- card(blue, 🔥): Yadanar — Detection Through Pressure
-  - "Good agents stay stable under strange inputs. Bad ones reveal bias when pushed"
-  - Medical imaging: rare conditions, low-quality scans → biased model breaks
-  - Chatbots: tricky/sensitive questions expose harmful patterns
-  - Same idea as security **fuzzing**, applied to agent behavior
-
-- card(orange, 🌐): Domain Grounding Continues
-  - **Hyunwoo (robotics)**: biased control parameter → physical hardware damage; no automated gatekeeper has "physical intuition"
-  - **Waad (nuclear)**: explicit endorsement of Huy's Tiered Sandbox + accountability
-  - **Minh**: "adversarial echo chamber" when AI polices AI
-  - **Namcheol**: cites IBM AI security guidance — "treat agents as risky actors, continuous monitoring, human review for high-stakes"
-
-- highlight-quote: "We must always be prepared to intervene, review, and take responsibility when necessary." — Jaewhoon
+- card(green, 🔁): The Class Consensus — Flag, Judge, and Fix
+  - Minh, Qasim, Azzahra, Batool: layered oversight — AI detects at speed, humans own the final call
+  - Najwa: close the loop — audit the flagged edge cases, verify the data, and **retrain** so the flaw is fixed, not just caged
+  - This is exactly last week's practice: automated flow + a human gate (HITL) + monitoring with rollback (HOTL)
 
 =====
 
@@ -642,7 +585,7 @@ python client.py
 - card(red, ⚠️): The Gatekeeping Problem Just Got Bigger
   - Week 14: "how do I filter biased agents I built?"
   - Week 15: "how do I filter biased agents **I downloaded from the community**?"
-  - Jaewhoon's stem-cell case at ecosystem scale: ONE contaminated server → downstream apps inherit the bias
+  - ONE contaminated server → downstream apps inherit the bias — ecosystem-scale poisoning
   - The MCP ecosystem ships gatekeeping debt with every server you install
 
 - card(green, 🎯): Today's Discussion Adds the Sustainability Layer
@@ -808,6 +751,6 @@ Sustainability & Equity
   - Built a **20-line MCP server** with 2 tools + a **15-line client**; verified interoperability — same server works from your client AND Claude Desktop
 
 - card(orange, 🗣️): Discussion
-  - Week 14 review (13 responses): Huy's Tiered Defensive Sandbox (security architecture), Seher's Recursive Integrity ("who watches the watchmen?"), Yadanar's pressure testing, Jaewhoon's 2004 stem-cell fraud as historical warning; **today's sustainability question** has three angles — reproducibility, ecological cost, equity; MCP and open weights help but don't fully solve vendor dependency
+  - Week 14 review (9 responses): the class converged on "automation flags, humans judge" (Minh, Qasim, Azzahra, Batool, Firman); Jemal's known-answer tasks hidden in real work; Rustam's "who defines villain?" reframe; Najwa's retrain-don't-just-quarantine; **today's sustainability question** has three angles — reproducibility, ecological cost, equity; MCP and open weights help but don't fully solve vendor dependency
 
 **Next week:** Course finale — final showcase + the road ahead.

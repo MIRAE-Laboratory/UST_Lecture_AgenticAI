@@ -1242,169 +1242,77 @@ python client.py</code></pre>
     <section class="slide" id="slide-24">
       <div class="slide-content">
         <h2 class="slide-title">Week 14 — <strong>The Gatekeeper: Filtering Villain or Biased Agents</strong></h2>
-        <p class="slide-subtitle">13 responses — frameworks, history, and industry grounding</p>
+        <p class="slide-subtitle">9 responses — automation flags, humans judge, and who audits the gatekeeper?</p>
         <div class="cards-grid">
           <div class="card card-green">
             <div class="card-header"><span class="icon">📊</span> The Vote Pattern</div>
             <div class="card-body">
               <ul>
-                <li><strong>None / new framework</strong>: Huy (Tiered Defensive Sandbox), Seher (Recursive Integrity) — <strong>2</strong></li>
-                <li><strong>Hulk only (3)</strong>: Yadanar, Ly, Hyunwoo, Namcheol — <strong>4</strong></li>
-                <li><strong>Cap + Hulk (2,3)</strong>: Waad, Minh, Jaewhoon — <strong>3</strong></li>
-                <li><strong>Iron Man + Hulk (1,3)</strong>: Irfan — <strong>1</strong></li>
-                <li><strong>Iron Man + Cap (1,2)</strong>: Nazhiefah — <strong>1</strong></li>
-                <li><strong>Cap only (2)</strong>: DongYun — <strong>1</strong></li>
-                <li><strong>Cap-primary, blends all</strong>: Rupam — <strong>1</strong></li>
+                <li><strong>Hulk only (3)</strong>: Minh, Qasim, Azzahra — multi-layered human oversight — <strong>3</strong></li>
+                <li><strong>Iron Man + Hulk (1+3)</strong>: Jemal, Firman — automate the catching, keep humans for judgment — <strong>2</strong></li>
+                <li><strong>Cap-leaning (2)</strong>: Seong su — humans must keep the discernment AND the responsibility — <strong>1</strong></li>
+                <li><strong>Hybrid</strong>: Batool — auto-monitoring + human verification — <strong>1</strong></li>
+                <li><strong>Fix, don't just filter</strong>: Najwa — retrain flagged agents under human oversight — <strong>1</strong></li>
+                <li><strong>Reframe</strong>: Rustam — first ask <em>who defines "villain"?</em> — <strong>1</strong></li>
+                <li><strong>No vote for Iron Man alone</strong> — pure automation again has zero supporters</li>
               </ul>
             </div>
           </div>
           <div class="card card-blue">
-            <div class="card-header"><span class="icon">🤝</span> Three Continuing Trends</div>
+            <div class="card-header"><span class="icon">🛡️</span> The Consensus Pipeline</div>
             <div class="card-body">
               <ul>
-                <li><strong>No vote for Iron Man alone</strong> — full automation has zero supporters</li>
-                <li><strong>Multi-week dialogue</strong>: Waad explicitly endorses Huy's Sandbox; Seher writes a direct critique of Huy</li>
-                <li><strong>Class debates at framework level</strong>, not opinion level</li>
-              </ul>
-            </div>
-          </div>
-          <div class="card card-red">
-            <div class="card-header"><span class="icon">🔥</span> The Frames Worth Studying</div>
-            <div class="card-body">
-              <ul>
-                <li><strong>Huy</strong>: gatekeeping is a SECURITY ARCHITECTURE problem (zero-trust networking)</li>
-                <li><strong>Seher</strong>: "Who watches the watchmen?" — every gatekeeper is itself untrusted</li>
-                <li><strong>Yadanar</strong>: detection through PRESSURE — stress agents until they reveal bias</li>
-                <li><strong>Jaewhoon</strong>: HISTORICAL grounding — 2004 stem-cell fraud as the warning case</li>
+                <li>Nearly everyone converged on the same architecture: <strong>automation flags at scale, humans judge the flagged cases</strong></li>
+                <li>Firman: we already live this — firewalls and antivirus catch what "humans simply cannot babysit", but autopilot still needs a pilot who can hit the brakes</li>
+                <li>Azzahra: an AI gatekeeper "may share the same weaknesses as the agents it checks" — so algorithms must not monitor themselves</li>
+                <li>Najwa went one step further: quarantine fixes nothing — feed human-validated corrections <strong>back into fine-tuning</strong></li>
               </ul>
             </div>
           </div>
         </div>
+        <div class="highlight-quote">"Perhaps the most dangerous agent is not the one that disagrees with established standards, but the one whose decisions cannot be questioned — whether artificial or human." — Rustam</div>
       </div>
     </section>
     <section class="slide" id="slide-25">
       <div class="slide-content">
-        <h2 class="slide-title">Theme 1 — <strong>Huy's Tiered Defensive Sandbox</strong></h2>
-        <p class="slide-subtitle">Gatekeeping as security architecture, not ethics committee</p>
+        <h2 class="slide-title">Three Takeaways from <strong>Your Responses</strong></h2>
         <div class="cards-grid">
           <div class="card card-blue">
-            <div class="card-header"><span class="icon">🏛️</span> The Core Reframe</div>
+            <div class="card-header"><span class="icon">🧪</span> Jemal — Hide Known Answers Inside Real Work</div>
             <div class="card-body">
               <ul>
-                <li>"Not an ethics problem, not a QA problem — a <strong>security architecture problem</strong>"</li>
-                <li>Apply the same rigor as defending core network infrastructure</li>
-                <li>Borrow directly from zero-trust security principles</li>
+                <li>Open stress tests fail: in Anthropic's "Sleeper Agents" study, hidden backdoors <strong>survived safety training</strong> — adversarial training even taught models to hide them better</li>
+                <li>His QXRD practice: mix a known internal standard into every sample → every analysis contains a known answer</li>
+                <li>Do the same for agents (gatekeeper included): embed known-answer tasks it can't distinguish from real work, rotate them, quarantine on failure</li>
+                <li>Google Flu Trends was caught exactly this way — it overestimated flu in <strong>100 of 108 weeks</strong> vs CDC data, a pattern no line-by-line reading would reveal</li>
+              </ul>
+            </div>
+          </div>
+          <div class="card card-purple">
+            <div class="card-header"><span class="icon">⚖️</span> Rustam &amp; Seong su — Who Defines "Villain"?</div>
+            <div class="card-body">
+              <ul>
+                <li>Rustam: all three Avengers assume the evaluating system is trustworthy — but <strong>who evaluates the gatekeeper?</strong></li>
+                <li>An agent that contradicts expectations isn't necessarily malicious — the expectations themselves may be biased</li>
+                <li>Science often starts by challenging accepted ideas: over-filtering kills unconventional discoveries</li>
+                <li>Seong su: if AI monitors, corrects, and evolves alone, humans decay into passive observers — the <strong>discernment and the responsibility</strong> must stay human</li>
               </ul>
             </div>
           </div>
           <div class="card card-green">
-            <div class="card-header"><span class="icon">🛡️</span> The Architecture</div>
+            <div class="card-header"><span class="icon">🔁</span> The Class Consensus — Flag, Judge, and Fix</div>
             <div class="card-body">
               <ul>
-                <li><strong>No agent trusted by default</strong> (zero-trust)</li>
-                <li><strong>Behavioral anomaly detection</strong> (not signature matching — catches novel attacks)</li>
-                <li><strong>Canary inputs</strong> embedded in production workloads to detect drift</li>
-                <li><strong>Formal verification</strong> of high-stakes outputs</li>
-                <li><strong>Adversarial red-teaming of the gatekeeper itself</strong></li>
-              </ul>
-            </div>
-          </div>
-          <div class="card card-orange">
-            <div class="card-header"><span class="icon">⚠️</span> The Sharp Insight</div>
-            <div class="card-body">
-              <ul>
-                <li>"The components you trust most must be the least autonomous and most formally verified"</li>
-                <li>Iron Man's "self-evolving oversight AI" is the WORST possible gatekeeper</li>
-                <li>The gatekeeper hunts <strong>statistical ghosts</strong> — drift just subtle enough to matter</li>
+                <li>Minh, Qasim, Azzahra, Batool: layered oversight — AI detects at speed, humans own the final call</li>
+                <li>Najwa: close the loop — audit the flagged edge cases, verify the data, and <strong>retrain</strong> so the flaw is fixed, not just caged</li>
+                <li>This is exactly last week's practice: automated flow + a human gate (HITL) + monitoring with rollback (HOTL)</li>
               </ul>
             </div>
           </div>
         </div>
-        <div class="highlight-quote">"The most dangerous compromises look normal until they don't." — Huy</div>
       </div>
     </section>
     <section class="slide" id="slide-26">
-      <div class="slide-content">
-        <h2 class="slide-title">Theme 2 — <strong>Seher: "Who Watches the Watchmen?"</strong></h2>
-        <p class="slide-subtitle">A direct critique of every other proposal in the thread</p>
-        <div class="cards-grid">
-          <div class="card card-purple">
-            <div class="card-header"><span class="icon">💎</span> The Meta-Question (Juvenal, ~AD 100)</div>
-            <div class="card-body">
-              <ul>
-                <li>Every proposal builds a better catching system</li>
-                <li><strong>Nobody asks whether the catching system itself could be wrong</strong></li>
-                <li>"Hiring a security guard to catch thieves — but never checking whether the guard is corrupt"</li>
-              </ul>
-            </div>
-          </div>
-          <div class="card card-blue">
-            <div class="card-header"><span class="icon">🔁</span> The Recursive Integrity Framework</div>
-            <div class="card-body">
-              <ul>
-                <li><strong>Explainability</strong>: every flagging decision must be in plain language a human can verify</li>
-                <li><strong>Rule rotation</strong>: detection rules change periodically so agents can't memorize and game them</li>
-                <li><strong>Self-testing</strong>: the gatekeeper is periodically tested with known cases — does it still catch what it was built for?</li>
-              </ul>
-            </div>
-          </div>
-          <div class="card card-green">
-            <div class="card-header"><span class="icon">🎯</span> Direct Response to Huy</div>
-            <div class="card-body">
-              <ul>
-                <li>Huy's Tiered Sandbox assumes the framework's RULES are trustworthy</li>
-                <li>But rules built on biased data → biased gatekeeper</li>
-                <li>Static security architectures = "false confidence instead of real protection"</li>
-              </ul>
-            </div>
-          </div>
-        </div>
-        <div class="highlight-quote">"The real gatekeeper is not the one that catches bias in others. It is the one that never stops questioning its own judgment." — Seher</div>
-      </div>
-    </section>
-    <section class="slide" id="slide-27">
-      <div class="slide-content">
-        <h2 class="slide-title">Theme 3 — <strong>Real-World Grounding</strong> — Why Frameworks Matter</h2>
-        <p class="slide-subtitle">Beyond theory: history, domains, and industry guidance</p>
-        <div class="cards-grid">
-          <div class="card card-red">
-            <div class="card-header"><span class="icon">📜</span> Jaewhoon — The Historical Warning Case</div>
-            <div class="card-body">
-              <ul>
-                <li>2004 Korean stem-cell fraud (Hwang Woo-suk)</li>
-                <li>Fabricated results → many downstream papers based on those findings became contaminated</li>
-                <li>Years of follow-up funding and time <strong>wasted</strong></li>
-                <li>"When such AI systems are trained on biased or incorrect information, they could seriously damage people's personal lives as well as the work of companies and institutions"</li>
-              </ul>
-            </div>
-          </div>
-          <div class="card card-blue">
-            <div class="card-header"><span class="icon">🔥</span> Yadanar — Detection Through Pressure</div>
-            <div class="card-body">
-              <ul>
-                <li>"Good agents stay stable under strange inputs. Bad ones reveal bias when pushed"</li>
-                <li>Medical imaging: rare conditions, low-quality scans → biased model breaks</li>
-                <li>Chatbots: tricky/sensitive questions expose harmful patterns</li>
-                <li>Same idea as security <strong>fuzzing</strong>, applied to agent behavior</li>
-              </ul>
-            </div>
-          </div>
-          <div class="card card-orange">
-            <div class="card-header"><span class="icon">🌐</span> Domain Grounding Continues</div>
-            <div class="card-body">
-              <ul>
-                <li><strong>Hyunwoo (robotics)</strong>: biased control parameter → physical hardware damage; no automated gatekeeper has "physical intuition"</li>
-                <li><strong>Waad (nuclear)</strong>: explicit endorsement of Huy's Tiered Sandbox + accountability</li>
-                <li><strong>Minh</strong>: "adversarial echo chamber" when AI polices AI</li>
-                <li><strong>Namcheol</strong>: cites IBM AI security guidance — "treat agents as risky actors, continuous monitoring, human review for high-stakes"</li>
-              </ul>
-            </div>
-          </div>
-        </div>
-        <div class="highlight-quote">"We must always be prepared to intervene, review, and take responsibility when necessary." — Jaewhoon</div>
-      </div>
-    </section>
-    <section class="slide" id="slide-28">
       <div class="slide-content">
         <h2 class="slide-title">Bridge — <strong>From Week 14 to This Week</strong></h2>
         <p class="slide-subtitle">Today's MCP lecture makes the gatekeeping question harder</p>
@@ -1425,7 +1333,7 @@ python client.py</code></pre>
               <ul>
                 <li>Week 14: "how do I filter biased agents I built?"</li>
                 <li>Week 15: "how do I filter biased agents <strong>I downloaded from the community</strong>?"</li>
-                <li>Jaewhoon's stem-cell case at ecosystem scale: ONE contaminated server → downstream apps inherit the bias</li>
+                <li>ONE contaminated server → downstream apps inherit the bias — ecosystem-scale poisoning</li>
                 <li>The MCP ecosystem ships gatekeeping debt with every server you install</li>
               </ul>
             </div>
@@ -1443,7 +1351,7 @@ python client.py</code></pre>
         </div>
       </div>
     </section>
-    <section class="slide" id="slide-29">
+    <section class="slide" id="slide-27">
       <div class="slide-content">
         <h2 class="slide-title">Setting Up the Question — <strong>Why Now?</strong></h2>
         <div class="cards-grid">
@@ -1482,7 +1390,7 @@ python client.py</code></pre>
         </div>
       </div>
     </section>
-    <section class="slide" id="slide-30">
+    <section class="slide" id="slide-28">
       <div class="slide-content">
         <h2 class="slide-title">This Week's Three Voices</h2>
         <div class="cards-grid">
@@ -1519,7 +1427,7 @@ python client.py</code></pre>
         </div>
       </div>
     </section>
-    <section class="slide" id="slide-31">
+    <section class="slide" id="slide-29">
       <div class="slide-content">
         <h2 class="slide-title">One Specific Lens — <strong>Reproducibility</strong></h2>
         <div class="cards-grid">
@@ -1557,7 +1465,7 @@ python client.py</code></pre>
         </div>
       </div>
     </section>
-    <section class="slide" id="slide-32">
+    <section class="slide" id="slide-30">
       <div class="slide-content">
         <h2 class="slide-title">Another Angle — <strong>The Ecological Cost</strong></h2>
         <div class="cards-grid">
@@ -1595,7 +1503,7 @@ python client.py</code></pre>
         </div>
       </div>
     </section>
-    <section class="slide" id="slide-33">
+    <section class="slide" id="slide-31">
       <div class="slide-content">
         <h2 class="slide-title">The Third Angle — <strong>Who Gets Left Out?</strong></h2>
         <div class="cards-grid">
@@ -1633,7 +1541,7 @@ python client.py</code></pre>
         </div>
       </div>
     </section>
-    <section class="slide" id="slide-34">
+    <section class="slide" id="slide-32">
       <div class="slide-content">
         <h2 class="slide-title">🗣️ <strong>Week 15 Discussion Questions</strong> (UST LMS)</h2>
         <div class="highlight-quote">Visit: <strong>UST LMS → Class → Discussion</strong></div>
@@ -1641,7 +1549,7 @@ python client.py</code></pre>
         <p class="slide-text">2. Iron Man, Captain America, and Hulk represent <strong>speed</strong>, <strong>principles</strong>, and <strong>caution</strong>. For the question "should publicly funded research use open standards exclusively", which voice resonates most with YOUR field's reality? Be specific about your field's constraints.</p>
       </div>
     </section>
-    <section class="slide" id="slide-35">
+    <section class="slide" id="slide-33">
       <div class="slide-content">
         <h2 class="slide-title">Want to Learn More?</h2>
         <p class="slide-text">MCP Foundations</p>
@@ -1661,7 +1569,7 @@ python client.py</code></pre>
         <a href="https://arxiv.org/abs/2111.00364" target="_blank" class="reference-link">📄 Sustainable AI: Environmental Implications, Challenges and Opportunities (Wu et al., 2022)</a>
       </div>
     </section>
-    <section class="slide" id="slide-36">
+    <section class="slide" id="slide-34">
       <div class="slide-content">
         <h2 class="slide-title">Wrap-Up of <strong>Week 15</strong></h2>
         <div class="cards-grid">
@@ -1685,7 +1593,7 @@ python client.py</code></pre>
             <div class="card-header"><span class="icon">🗣️</span> Discussion</div>
             <div class="card-body">
               <ul>
-                <li>Week 14 review (13 responses): Huy's Tiered Defensive Sandbox (security architecture), Seher's Recursive Integrity ("who watches the watchmen?"), Yadanar's pressure testing, Jaewhoon's 2004 stem-cell fraud as historical warning; <strong>today's sustainability question</strong> has three angles — reproducibility, ecological cost, equity; MCP and open weights help but don't fully solve vendor dependency</li>
+                <li>Week 14 review (9 responses): the class converged on "automation flags, humans judge" (Minh, Qasim, Azzahra, Batool, Firman); Jemal's known-answer tasks hidden in real work; Rustam's "who defines villain?" reframe; Najwa's retrain-don't-just-quarantine; <strong>today's sustainability question</strong> has three angles — reproducibility, ecological cost, equity; MCP and open weights help but don't fully solve vendor dependency</li>
               </ul>
             </div>
           </div>
@@ -1715,7 +1623,7 @@ python client.py</code></pre>
         <a class="nav-link" onclick="goToSlide(1)">Intro</a>
         <a class="nav-link" onclick="goToSlide(3)">Lecture</a>
         <a class="nav-link" onclick="goToSlide(14)">Practice</a>
-        <a class="nav-link" onclick="goToSlide(23)">Discussion</a>
+        <a class="nav-link" onclick="goToSlide(24)">Discussion</a>
       </div>
     </div>
   </nav>
@@ -1723,7 +1631,7 @@ python client.py</code></pre>
   <script>
     const pres = document.getElementById('presentation');
     const pageInput = document.getElementById('pageInput');
-    const totalSlides = 36;
+    const totalSlides = 34;
     let currentSlide = 1;
 
     // Modal logic
